@@ -1,0 +1,10 @@
+<style>#install{position:fixed;z-index:7;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 0;white-space:nowrap;border-radius:99px;padding:10px 22px;font-weight:800;animation:soft .6s cubic-bezier(.22,1,.36,1)}body:not(.home) #install{display:none}</style>
+<button id="install" class="go" type="button" hidden>📲 تثبيت التطبيق</button>
+<script>
+/* Installable app: offline copy, and a button shown only when the browser can install */
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+{let ask;const b=document.getElementById('install');
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;b.hidden=false});
+ addEventListener('appinstalled',()=>{b.hidden=true});
+ b.onclick=async()=>{if(!ask)return;const p=ask;ask=null;b.hidden=true;p.prompt()}}
+</script>
