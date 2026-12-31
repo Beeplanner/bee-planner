@@ -549,8 +549,8 @@ return me})();
 <script>
 /* Installable app: offline copy, and a button shown only when the browser can install */
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
- const V='content-dc23fdac597d.bin',sw=navigator.serviceWorker,b=document.getElementById('update');
- sw.register('sw.js').then(r=>{const check=()=>{if(document.hidden)return;r.update().catch(()=>{});if(r.active)r.active.postMessage('check')};
+ const V='content-506b6999205d.bin',sw=navigator.serviceWorker,b=document.getElementById('update');
+ sw.register('sw.js').then(()=>sw.ready).then(r=>{const check=()=>{if(document.hidden)return;r.update().catch(()=>{});if(r.active)r.active.postMessage('check')};
   check();document.addEventListener('visibilitychange',check);addEventListener('online',check)}).catch(()=>{});
  /* a new version is saved: on the first screen reopen at once, during work offer a button */
  sw.addEventListener('message',e=>{if(!e.data.version||e.data.version===V)return;

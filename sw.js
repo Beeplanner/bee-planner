@@ -13,24 +13,32 @@ const get = async u => {
 async function update() {
   const cache = await caches.open(CACHE), keys = await get('keys.json');
   const want = (await keys.clone().json()).content, old = await cache.match(full('keys.json'));
-  const had = old && (await old.json()).content;
+  const had = old && (await old.clone().json()).content;
   if (want !== had || !await cache.match(full('./'))) {
     const page = await get('./');
     if (!await caches.match(full(want))) await cache.add(full(want));
     else if (!await cache.match(full(want))) await cache.put(full(want), await caches.match(full(want)));
     await cache.put(full('./'), page);
-    await cache.put(full('keys.json'), keys);
+    const before = old ? sounds(await old.json()) : [];
+    await cache.put(full('keys.json'), keys.clone());
     // an open page may still be reading the previous content: keep it until the next version
-    const keep = [want, had].filter(Boolean).map(full);
-    for (const r of await cache.keys()) if (/\/content-\w+\.bin$/.test(r.url) && !keep.includes(r.url)) await cache.delete(r);
+    const keep = [want, had, ...sounds(await keys.clone().json()), ...before].filter(Boolean).map(full);
+    for (const r of await cache.keys()) if (/\/(content|audio)-\w+\.bin$/.test(r.url) && !keep.includes(r.url)) await cache.delete(r);
   }
   return want;
 }
-let running;
+const sounds = k => k.audio || [];
+// The recordings are saved one by one after everything else; what is missing is fetched the next time.
+async function saveSounds() {
+  const cache = await caches.open(CACHE), keys = await cache.match(full('keys.json'));
+  if (keys) for (const f of sounds(await keys.json())) if (!await cache.match(full(f))) await cache.add(full(f));
+}
+let running, saving;
 const check = () => running = running || update().finally(() => { running = null; });
 async function tell() {
   const version = await check();
   for (const c of await self.clients.matchAll()) c.postMessage({ version });
+  await (saving = saving || saveSounds().finally(() => { saving = null; }));
 }
 
 self.addEventListener('install', e => {
@@ -61,7 +69,7 @@ self.addEventListener('fetch', e => {
     const cache = await caches.open(CACHE), saved = await cache.match(key);
     if (saved) return saved;
     const res = await fetch(e.request);
-    if (font && (res.ok || res.type === 'opaque')) e.waitUntil(cache.put(key, res.clone()));
+    if ((font && (res.ok || res.type === 'opaque')) || (res.ok && /\/audio-\w+\.bin$/.test(url.pathname))) e.waitUntil(cache.put(key, res.clone()));
     return res;
   })());
 });

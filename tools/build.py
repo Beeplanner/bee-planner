@@ -18,6 +18,20 @@ j = s.rindex('</script>'); app = s[i + 8:j]; s = s[:i] + '@@BOOT@@' + s[j + 9:]
 logo = re.search(r'const LOGO="data:image/png;base64,([^"]+)"', app).group(1)
 os.makedirs(R + 'icons', exist_ok=True); open(R + 'icons/logo.png', 'wb').write(base64.b64decode(logo))
 
+# recordings: one encrypted file per pack. Key and name come from the sound itself, so an unchanged
+# pack keeps its file and customers do not download it again. Only the app knows the keys.
+live = {}
+try: live = json.loads(subprocess.check_output(['git', '-C', R, 'show', 'HEAD:keys.json']))
+except Exception: pass
+m = re.search(r'^const PK=(.*);$', app, re.M); packs = json.loads(m.group(1)); audio = []
+for p in packs.values():
+    raw = base64.b64decode(p.pop('b')); k = hashlib.sha256(raw).digest(); enc = AESGCM(k).encrypt(bytes(12), raw, None)
+    p['u'] = 'audio-' + hashlib.sha256(enc).hexdigest()[:12] + '.bin'; p['k'] = b64(k); audio.append(p['u'])
+    open(R + p['u'], 'wb').write(enc)
+app = app[:m.start(1)] + json.dumps(packs, ensure_ascii=False, separators=(',', ':')) + app[m.end(1):]
+for f in glob.glob(R + 'audio-*.bin'):
+    if os.path.basename(f) not in audio + live.get('audio', []): os.remove(f)
+
 # 2. shell: ask the lock, not a written code
 a = s.index("if(v===atob("); b = s.index("clear();void f.offsetWidth", a)
 s = s[:a] + '''if(v){busy=1;clear();const g=f.querySelector('.go'),t=g.textContent;g.disabled=true;let r;try{r=await BEE.open(v,p=>g.textContent=p<100?'جاري التحضير '+p+'%':'لحظة…')}catch(x){r='net'}g.disabled=false;g.textContent=t;busy=0;
@@ -39,10 +53,8 @@ key, iv, salt = AESGCM.generate_key(256), os.urandom(12), os.urandom(16)
 data = iv + AESGCM(key).encrypt(iv, app.encode(), None)
 name = 'content-' + hashlib.sha256(data).hexdigest()[:12] + '.bin'
 # the published content stays one more release, for apps that are open during an update
-try: live = json.loads(subprocess.check_output(['git', '-C', R, 'show', 'HEAD:keys.json']))['content']
-except Exception: live = None
 for f in glob.glob(R + 'content-*.bin'):
-    if os.path.basename(f) != live: os.remove(f)
+    if os.path.basename(f) != live.get('content'): os.remove(f)
 open(R + name, 'wb').write(data)
 keys, off = {}, 0
 for row in load_workbook(sys.argv[2]).active.iter_rows(min_row=4, max_col=6, values_only=True):
@@ -51,7 +63,7 @@ for row in load_workbook(sys.argv[2]).active.iter_rows(min_row=4, max_col=6, val
     code = re.sub('[^A-Z0-9]', '', row[1].upper()); assert len(code) == 16, row[1]
     d = hashlib.pbkdf2_hmac('sha256', code.encode(), salt, ROUNDS, 48); n = os.urandom(12)
     keys[b64(d[:16])] = b64(n + AESGCM(d[16:]).encrypt(n, key, None))
-json.dump({'content': name, 'size': len(data), 'salt': b64(salt), 'rounds': ROUNDS, 'keys': dict(sorted(keys.items()))}, open(R + 'keys.json', 'w'), indent=0)
+json.dump({'content': name, 'audio': audio, 'size': len(data), 'salt': b64(salt), 'rounds': ROUNDS, 'keys': dict(sorted(keys.items()))}, open(R + 'keys.json', 'w'), indent=0)
 assert s.count('__VERSION__') == 1
 s = s.replace('__VERSION__', name)
 open(R + 'index.html', 'w', encoding='utf-8', newline='').write(s)

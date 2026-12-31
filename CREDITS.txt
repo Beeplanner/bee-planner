@@ -1,0 +1,2 @@
+Recorded voices: Piper TTS. French: SIWIS dataset (University of Edinburgh, https://datashare.is.ed.ac.uk/handle/10283/2353), CC BY 4.0. English: LJ Speech dataset, public domain.
+French verb forms: french-verbs-lefff, Apache-2.0.
