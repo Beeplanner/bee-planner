@@ -1,28 +1,54 @@
-// Opens instantly from the saved copy, then refreshes in the background:
-// a new version (or a stopped code) takes effect the next time the app is opened.
-const CACHE = 'bee-planner-v1';
-const FILES = ['./', 'manifest.webmanifest', 'icons/logo.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+// Opens instantly from the saved copy and checks for a new version each time the app
+// is opened or comes back to the screen. The page is told when a new version is ready.
+const CACHE = 'bee-planner-v2';
+const FILES = ['manifest.webmanifest', 'icons/logo.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const full = u => new URL(u, self.registration.scope).href;
+const get = async u => {
+  const r = await fetch(full(u), { cache: 'no-cache' });
+  if (!r.ok) throw Error(u + ' ' + r.status);
+  return r;
+};
 
-// keys.json and its content file belong together: save the content first.
-async function refreshKeys() {
-  const cache = await caches.open(CACHE);
-  const res = await fetch(full('keys.json'), { cache: 'no-cache' });
-  if (!res.ok) return res;
-  const want = full((await res.clone().json()).content), old = await cache.match(full('keys.json'));
-  // the page being opened may still be reading the previous content: keep it until the next refresh
-  const keep = [want, old && full((await old.json()).content)];
-  if (!await cache.match(want)) await cache.add(want);
-  await cache.put(full('keys.json'), res.clone());
-  for (const r of await cache.keys()) if (/\/content-\w+\.bin$/.test(r.url) && !keep.includes(r.url)) await cache.delete(r);
-  return res;
+// The page, keys.json and the content belong together: they are replaced only once all are here.
+async function update() {
+  const cache = await caches.open(CACHE), keys = await get('keys.json');
+  const want = (await keys.clone().json()).content, old = await cache.match(full('keys.json'));
+  const had = old && (await old.json()).content;
+  if (want !== had || !await cache.match(full('./'))) {
+    const page = await get('./');
+    if (!await caches.match(full(want))) await cache.add(full(want));
+    else if (!await cache.match(full(want))) await cache.put(full(want), await caches.match(full(want)));
+    await cache.put(full('./'), page);
+    await cache.put(full('keys.json'), keys);
+    // an open page may still be reading the previous content: keep it until the next version
+    const keep = [want, had].filter(Boolean).map(full);
+    for (const r of await cache.keys()) if (/\/content-\w+\.bin$/.test(r.url) && !keep.includes(r.url)) await cache.delete(r);
+  }
+  return want;
+}
+let running;
+const check = () => running = running || update().finally(() => { running = null; });
+async function tell() {
+  const version = await check();
+  for (const c of await self.clients.matchAll()) c.postMessage({ version });
 }
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(Promise.all([caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(full(f), { cache: 'no-cache' })))), check()])
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(self.clients.claim().then(() => refreshKeys()).catch(() => {}));
+  e.waitUntil((async () => {
+    const old = (await caches.keys()).filter(k => k.startsWith('bee-planner-') && k !== CACHE);
+    await self.clients.claim();
+    for (const k of old) await caches.delete(k);
+    // pages of the first release cannot update themselves: reopen them once.
+    // Not awaited: the reopened page itself waits for this activation to end.
+    if (old.length) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+  })());
+});
+self.addEventListener('message', e => {
+  if (e.data === 'check') e.waitUntil(tell().catch(() => {}));
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
@@ -30,20 +56,12 @@ self.addEventListener('fetch', e => {
   const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (e.request.method !== 'GET' || !(own || font)) return;
   const page = e.request.mode === 'navigate', key = page ? full('./') : e.request;
+  if (page) e.waitUntil(tell().catch(() => {}));
   e.respondWith((async () => {
     const cache = await caches.open(CACHE), saved = await cache.match(key);
-    if (url.href === full('keys.json')) {
-      if (!saved) return fetch(e.request);
-      e.waitUntil(refreshKeys().catch(() => {}));
-      return saved;
-    }
-    if (saved && (font || url.pathname.endsWith('.bin'))) return saved;
-    const fresh = fetch(page ? full('./') : e.request, own ? { cache: 'no-cache' } : undefined).then(async res => {
-      if (res.ok && !url.pathname.endsWith('.bin')) await cache.put(key, res.clone());
-      return res;
-    });
-    if (!saved) return fresh;
-    e.waitUntil(fresh.catch(() => {}));
-    return saved;
+    if (saved) return saved;
+    const res = await fetch(e.request);
+    if (font && (res.ok || res.type === 'opaque')) e.waitUntil(cache.put(key, res.clone()));
+    return res;
   })());
 });

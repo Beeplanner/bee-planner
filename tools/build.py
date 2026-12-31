@@ -52,5 +52,7 @@ for row in load_workbook(sys.argv[2]).active.iter_rows(min_row=4, max_col=6, val
     d = hashlib.pbkdf2_hmac('sha256', code.encode(), salt, ROUNDS, 48); n = os.urandom(12)
     keys[b64(d[:16])] = b64(n + AESGCM(d[16:]).encrypt(n, key, None))
 json.dump({'content': name, 'size': len(data), 'salt': b64(salt), 'rounds': ROUNDS, 'keys': dict(sorted(keys.items()))}, open(R + 'keys.json', 'w'), indent=0)
+assert s.count('__VERSION__') == 1
+s = s.replace('__VERSION__', name)
 open(R + 'index.html', 'w', encoding='utf-8', newline='').write(s)
 print(len(keys), 'active codes,', off, 'stopped,', name)

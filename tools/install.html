@@ -1,8 +1,18 @@
-<style>#install{position:fixed;z-index:7;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 0;white-space:nowrap;border-radius:99px;padding:10px 22px;font-weight:800;animation:soft .6s cubic-bezier(.22,1,.36,1)}body:not(.home) #install{display:none}</style>
+<style>#install{position:fixed;z-index:7;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 0;white-space:nowrap;border-radius:99px;padding:10px 22px;font-weight:800;animation:soft .6s cubic-bezier(.22,1,.36,1)}body:not(.home) #install{display:none}#update{position:fixed;z-index:8;left:50%;top:calc(12px + env(safe-area-inset-top,0px));translate:-50% 0;white-space:nowrap;border-radius:99px;padding:10px 22px;font-weight:800;animation:soft .6s cubic-bezier(.22,1,.36,1)}</style>
 <button id="install" class="go" type="button" hidden>📲 تثبيت التطبيق</button>
+<button id="update" class="go" type="button" hidden>✨ تحديث جديد، اضغط هنا</button>
 <script>
 /* Installable app: offline copy, and a button shown only when the browser can install */
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
+ const V='__VERSION__',sw=navigator.serviceWorker,b=document.getElementById('update');
+ sw.register('sw.js').then(r=>{const check=()=>{if(document.hidden)return;r.update().catch(()=>{});if(r.active)r.active.postMessage('check')};
+  check();document.addEventListener('visibilitychange',check);addEventListener('online',check)}).catch(()=>{});
+ /* a new version is saved: on the first screen reopen at once, during work offer a button */
+ sw.addEventListener('message',e=>{if(!e.data.version||e.data.version===V)return;
+  let busy=true,last;try{last=sessionStorage.getItem('bee-up');sessionStorage.setItem('bee-up',e.data.version)}catch(x){last=1}
+  const c=document.getElementById('code');try{busy=NAV.length>1}catch(x){busy=!c||!!c.value}
+  if(!busy&&last!==e.data.version)location.reload();else b.hidden=false});
+ b.onclick=()=>location.reload()}
 {let ask;const b=document.getElementById('install');
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;b.hidden=false});
  addEventListener('appinstalled',()=>{b.hidden=true});
