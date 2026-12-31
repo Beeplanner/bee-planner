@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Bee Planner – BAC</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#070a1c"><link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bee Planner"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="claude:search" content="Bee Planner practice page for the Algerian Baccalaureate English unit Astronomy: flip cards, listening quiz with Arabic answers, grammar exercises, writing tasks and progress statistics."><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet"><style>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Bee Planner – BAC</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#070a1c"><link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bee Planner"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="claude:search" content="Bee Planner practice page for the Algerian Baccalaureate English unit Astronomy: flip cards, listening quiz with Arabic answers, grammar exercises, writing tasks and progress statistics."><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet"><style>
 :root{color-scheme:dark;--bg:#0b0a24;--card:#1b1947cc;--ink:#f3f1ff;--mut:#b5b0e0;--a:#9d8cff;--h:#ffc43d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 0,#33207a,var(--bg) 60%) var(--bg);color:var(--ink);font-family:Cairo,system-ui,sans-serif;overflow-x:hidden}
 #sky{position:fixed;inset:0;z-index:-1;overflow:hidden}#sky i{position:absolute;border-radius:50%;background:#fff;animation:tw 3s infinite alternate}
@@ -278,6 +278,69 @@ progress::-moz-progress-bar{border-radius:9px;background:linear-gradient(270deg,
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.shoot,.wave,.heart:nth-of-type(n+5),.leaf:nth-of-type(n+5),.hbee{display:none}}
 @media(max-width:359px){.seg button,.seg button.sel{font-size:.74rem;padding-inline:0}}
 .home main>h1{margin-bottom:8px}#abc svg{fill:#161d4d}#abc .eye{stroke:#7d8be0}
+
+/* ═══ version 2: app feel, back button, lessons, conjugation ═══ */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none;touch-action:pan-x pan-y}
+html,body{overflow-x:clip;max-width:100%}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text;font-size:16px}
+#code{font-size:max(16px,min(4.4vw,1.2rem))!important}
+img{-webkit-user-drag:none;pointer-events:none}
+.ghost{position:fixed;z-index:3;margin:0;padding:0;max-width:none;pointer-events:none}
+.ghost *{animation:none!important}
+.bk{animation:e-back .5s var(--ez) backwards!important}
+@keyframes e-back{from{opacity:0;transform:translateX(56px)}}
+.row.top{margin:0 0 4px}.row .back{flex:0 0 auto}
+.back{font-weight:700}.arr{display:inline-block;width:9px;height:9px;margin-inline-end:9px;border:solid var(--h);border-width:2.5px 2.5px 0 0;transform:rotate(45deg);transition:translate .35s var(--ez);vertical-align:1px}
+.back:active .arr{translate:5px 0}@media(hover:hover){.back:hover .arr{translate:4px 0}}
+.seg u.mv{transition:translate .55s cubic-bezier(.3,1.25,.45,1),width .4s var(--ez),height .4s var(--ez)}
+.sub{margin:4px 2px 12px;font-size:1.25rem}.cnt{margin:6px 2px;font-size:.9rem}
+.menu.rules{max-height:none;overflow:visible;padding:0;background:none;box-shadow:none}
+.rule{display:grid!important;grid-template-columns:1fr auto;align-items:center;gap:0 10px;text-align:start;padding:11px 16px;font-weight:700;margin:8px 0!important}.rule small{grid-column:1;font-weight:400;margin:0!important;color:var(--mut)!important;animation:none!important}
+.rule bdi{text-align:right}.rule .pc2{grid-column:2;grid-row:1/3}
+.pc2{font-style:normal;font-family:Outfit,Cairo,sans-serif;font-weight:700;border-radius:99px;padding:4px 11px;background:#ffffff14}
+.low .big,.big.low,.pc2.low{color:#ffa39b}.big.mid,.pc2.mid{color:#ffd66b}.big.high,.pc2.high{color:#8ff0bd}
+.big{display:block;font-size:2.1rem;line-height:1.3;font-family:Outfit,Cairo,sans-serif}
+.tap{cursor:pointer;position:relative}.tap:active{transform:scale(.98)}.tap:focus-visible{outline:3px solid var(--h);outline-offset:3px}
+.goto{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-weight:700;font-size:.92rem;color:var(--h)}.goto::after{content:"";width:7px;height:7px;border:solid;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.box.low{border-color:#ff8a8073}.tap.high .goto{color:#8ff0bd}
+/* lesson */
+.idea{font-size:1.08rem;color:var(--ink)}
+.lesson h4{font-size:1.1rem;margin:14px 0 8px}
+mark{background:linear-gradient(transparent 8%,rgb(var(--ar)/.42) 8% 92%,transparent 92%);color:#fff;border-radius:7px;padding:0 5px;font-weight:700}
+.ex{display:flex;gap:8px;align-items:center}.ex>.wide,.ex>p{flex:1;min-width:0}.ex p{font-size:1.1rem;color:var(--ink)}
+.mini{flex:none;width:46px;height:46px;padding:0;border-radius:50%}
+.chips i{align-self:center;opacity:.6;font-style:normal}.chips{margin:8px 0}.chips .c0{background:rgb(var(--ar)/.42)}.chips .c1{background:#ffc43d45}.chips .c2{background:#5ee0a040}.chips .c3{background:#ff8fc745}
+.line,.pool{display:flex;flex-wrap:wrap;gap:8px;direction:ltr;min-height:60px;padding:9px;border-radius:16px;margin:10px 0}
+.line{background:#0005;box-shadow:inset 0 0 0 1.5px rgb(var(--ar)/.4);transition:box-shadow .4s}.line.okk{box-shadow:inset 0 0 0 2px #7ff0b8,0 0 26px -6px #2fd18a}.line.off{box-shadow:inset 0 0 0 2px #ffaca4;animation:no .5s var(--ez)}
+.tok{min-height:44px;padding:6px 13px;font-weight:600;border-radius:13px}
+.note{font-weight:700;color:var(--ink)!important;min-height:1.8em;margin:6px 0}
+.opts.two{grid-template-columns:1fr 1fr}.opts.two .good,.opts.two .bad{padding-inline:40px 8px}
+.sum{margin:4px 0;padding:0;list-style:none}.sum li{padding:9px 12px;margin:7px 0;border-radius:13px;background:rgb(var(--ar)/.14)}
+.ans{text-decoration:none;color:#8ff0bd;font-weight:800}
+.tip{padding:12px 15px;border-radius:17px;background:#ffc43d1f;box-shadow:inset 0 0 0 1px #ffc43d59;animation:soft .5s var(--ez)}.tip b{color:var(--h)}.tip ul{margin:5px 0 0;padding-inline-start:20px}.tip p{margin:4px 0 0;color:var(--ink)}
+.fixit{padding:10px 0;border-top:1px solid #ffffff17}.fixit p{margin:0;color:var(--ink)}.fixit .no{color:#ffa39b;text-decoration:line-through}
+.typed{width:100%;height:58px;text-align:center;font-size:1.2rem;font-weight:600;font-family:Outfit,Cairo,sans-serif;letter-spacing:.02em}.typed.bad{text-decoration:line-through;opacity:1}
+.show{padding:13px 46px;border-radius:16px;text-align:center;position:relative;border:1px solid #7ff0b8;font-size:1.15rem}.show small{color:#e6fff2;font-weight:400}
+.opts button[data-next],.opts>.go{animation:soft .5s .1s var(--ez) backwards}
+.opts:has([data-next]) button:not(.good,.bad,.go){opacity:.42}
+/* conjugation */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:start;padding:14px;border-radius:22px;min-height:142px;line-height:1.45}
+.tile .ico{width:44px;height:44px;border-radius:14px;font-size:1.35rem;background:rgb(var(--ar)/.28);box-shadow:inset 0 0 0 1px #ffffff26;margin-bottom:6px;transition:transform .5s var(--ez2)}.tile b{font-size:1rem}.tile small{font-size:.83rem}
+.tile.hot{background:linear-gradient(150deg,#ffc43d47,rgb(var(--ar)/.16)),rgb(var(--baser)/.6);border-color:#ffc43d80}
+.tile:active .ico{transform:scale(.88) rotate(-8deg)}
+.find{width:100%;height:52px;margin-bottom:10px}
+.pills{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:3px 2px 9px;overscroll-behavior-x:contain}.pills::-webkit-scrollbar{display:none}.pills button{flex:none;min-height:42px;padding:6px 15px;border-radius:99px;font-size:.92rem}.pills.wrap{flex-wrap:wrap}.pills.three button{flex:1}
+.pills em{font-style:normal;color:#ffa39b;font-weight:700}
+.pills .sel{background:linear-gradient(135deg,#ffe08a,#f7b52c);color:#241600;font-weight:800;border-color:#fff6}
+.vhead,.fm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;direction:ltr;text-align:left}.vhead{padding:0 16px 6px;font-size:.84rem;color:var(--mut)}
+.vrow{display:block;width:100%;margin:7px 0;padding:10px 16px;text-align:start}.fm bdi{font-weight:600;overflow-wrap:anywhere}.fm bdi:first-child{font-weight:800;color:var(--h)}.two .fm{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dot{position:absolute;left:12px;bottom:14px;width:10px;height:10px;border-radius:50%;background:#ffd66b}.dot.low{background:#ff8a80}.dot.high{background:#5ee0a0}
+.big3{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;direction:ltr;margin:10px 0 0}.big3 bdi{font-size:1.4rem;font-weight:800}.big3 span:first-child bdi{color:var(--h)}
+.ctable{direction:ltr;text-align:left;margin-top:10px;border-radius:16px;overflow:hidden;box-shadow:inset 0 0 0 1px rgb(var(--ar)/.25);animation:pfade .4s ease}.ctable>*{padding:10px 15px;margin:0;font-family:Outfit,Cairo,sans-serif}.ctable>:nth-child(odd){background:rgb(var(--ar)/.11)}.ctable b{color:var(--h);font-weight:700}
+@media(max-width:359px){.tile{padding:11px}.seg button,.seg button.sel{font-size:.7rem}}
+@media(prefers-reduced-motion:reduce){.bk{animation:none!important}}
 </style></head><body><div id="world" aria-hidden="true"></div><div id="sky"></div><div id="abc"><svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMax meet" fill="#2b3566"><path d="M20 170Q55 130 62 40h6q7 90 42 130h-18q-27-45-54 0zM40 122h50v6H40zM50 92h30v5H50z"/><path d="M64 20h2v22h-2z"/><path d="M325 170V55l15-35 15 35v115z"/><circle cx="340" cy="70" r="10" fill="#ffd66b"/><path d="M110 170v-30h25v-18h20v48zm95 0v-42h22v-20h18v62zm60 0v-28h45v28z"/><g class="eye" fill="none" stroke="#5563a8" stroke-width="3"><circle cx="180" cy="115" r="42"/><path d="M138 115h84M180 73v84M150 85l60 60M210 85l-60 60"/></g></svg></div><main id="m"></main><script>
 /* ═══════════ Premium layer: scenes, entrances, feedback. No library. ═══════════ */
 window.FX=(()=>{
@@ -353,15 +416,15 @@ function scene(k){
 
 /* entrances: staggered, and rows below the fold wait until they are near the screen */
 const io='IntersectionObserver'in window?new IntersectionObserver(es=>{let n=0;es.forEach(e=>{if(e.isIntersecting){const t=e.target;t.style.setProperty('--i',n++);t.classList.remove('wait');io.unobserve(t)}})},{rootMargin:'0px 0px 90px'}):null;
-let lastHead='',first=true,shown='';
+let lastHead='',first=true,back=false;
 function dress(){
  const home=body.classList.contains('home'),k=home?'home':KEY[UN];scene(k);
- const fresh=lastHead!==k||home;lastHead=k;
+ const fresh=lastHead!==k||home;lastHead=k;const bk=back;back=false;
  const logo=main.querySelector('.logo');if(logo&&!first)logo.classList.add('again');first=false;
  const kids=[...main.children];let i=0;
  kids.forEach(c=>{
-  if(c.classList.contains('logo')||c.classList.contains('gate')||c.matches('.bac'))return;
-  if(!home&&!fresh&&kids.indexOf(c)<3)return;
+  if(c.classList.contains('ent')||c.classList.contains('logo')||c.classList.contains('gate')||c.matches('.bac'))return;
+  if(!home&&!fresh&&kids.indexOf(c)<3)return;if(bk){c.classList.add('bk');return}
   c.style.setProperty('--i',Math.min(i,10));c.classList.add('ent');
   if(i>10&&io&&!still()){c.classList.add('wait');io.observe(c)}
   i++});
@@ -370,6 +433,21 @@ function dress(){
 new MutationObserver(r=>{if(r.some(x=>x.addedNodes.length))dress()}).observe(main,{childList:true});
 function grow(p){if(p.dataset.g||still())return;p.dataset.g=1;const to=+p.getAttribute('value'),from=p.max>20?0:Math.max(0,to-1),t0=performance.now();p.value=from;
  (function f(t){const x=Math.min(1,Math.max(0,(t-t0)/900));p.value=from+(to-from)*(1-Math.pow(1-x,4));if(x<1&&p.isConnected)requestAnimationFrame(f);else p.value=to})(t0)}
+
+/* leaving a page: what was on screen slides away while the next page arrives (d: 1 forward, -1 back) */
+function leave(d){back=d<0;if(still()||!main.children.length||document.hidden)return;
+ const seg=main.querySelector('.seg'),r=main.getBoundingClientRect(),g=document.createElement('main'),seen=[];
+ [...main.children].forEach((c,i)=>{const q=c.getBoundingClientRect();if(q.bottom>0&&q.top<innerHeight&&q.height)seen.push([c.cloneNode(true),q.top,!!seg&&i<3])});
+ if(!seen.length)return;g.className='ghost'+(body.classList.contains('home')?' home':'');g.dataset.u=cur;g.setAttribute('aria-hidden','true');g.inert=true;
+ queueMicrotask(()=>{const l=seg&&main.querySelector('.seg')===seg?seen.filter(x=>!x[2]):seen;if(!l.length)return;l.forEach(x=>{x[0].querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));g.append(x[0])});
+  g.style.cssText=`top:${l[0][1]}px;left:${r.left+16}px;width:${r.width-32}px`;body.append(g);
+  g.animate([{transform:'none',opacity:1},{transform:`translateX(${d<0?-70:46}px) scale(.975)`,opacity:0}],{duration:d<0?420:300,easing:EZ,fill:'forwards'}).onfinish=()=>g.remove()})}
+
+/* app feel: no text selection, copying or pinch zoom (typing fields still work) */
+const field=e=>e.target.closest&&e.target.closest('input,textarea');
+['contextmenu','selectstart','copy','cut','dragstart'].forEach(n=>document.addEventListener(n,e=>{if(!field(e))e.preventDefault()}));
+['gesturestart','gesturechange'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
 
 /* press ripple and expanding light */
 addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;const r=b.getBoundingClientRect();
@@ -426,16 +504,17 @@ function hive(done){
  setTimeout(()=>{done();k.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.5)'}],{duration:380,easing:EZ,fill:'both'});
   all.forEach(([d,q])=>o(d,[{transform:'scale(1.06)'},{transform:'scale(0) rotate(30deg)'}],q*380,'cubic-bezier(.5,0,.75,.4)'));setTimeout(()=>h.remove(),1000)},1500)}
 
-return{gate,portal,audio,
+return{gate,portal,audio,leave,
+ hop(e){if(!still())e.animate([{transform:'scale(.7)',opacity:.3},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.34,1.4,.5,1)'})},
  active(){return BEE.on},
  keep(v){if(!v)BEE.lock()},
  unit(b,u){const k=KEY[u];b.dataset.u=k;b.classList.add('unit');b.style.setProperty('--tex',TEX[k]);b.insertAdjacentHTML('afterbegin','<span class="tx" aria-hidden="true"></span>');b.addEventListener('click',portal);return b},
  step(p,i,n){p.className='qn';p.style.setProperty('--q0',i/n);p.style.setProperty('--q1',(i+1)/n);return p},
  answer(b,ok){if(ok)bits(...mid(b),14,120)},
  known(c){bits(...mid(c),12,150)},
- result(b,p,n){const x=n?p/n:0,s=x>=.9?3:x>=.6?2:x>=.3?1:0;b.classList.add('res');
+ result(b,p,n,quiet){const x=n?p/n:0,s=x>=.9?3:x>=.6?2:x>=.3?1:0;b.classList.add('res');
   b.insertAdjacentHTML('afterbegin','<div class="stars" aria-hidden="true">'+[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<s?'lit':''}" style="--i:${i}"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z"/></svg>`).join('')+'</div>');
-  if(x>=.6)setTimeout(()=>b.isConnected&&bits(...mid(b),x>=.9?54:30,Math.min(innerWidth*.55,360)),420)}};
+  if(x>=.6&&!quiet)setTimeout(()=>b.isConnected&&bits(...mid(b),x>=.9?54:30,Math.min(innerWidth*.55,360)),420)}};
 })();
 </script><script>
 /* The lessons are encrypted in content-*.bin. A customer's code opens its key in keys.json. */

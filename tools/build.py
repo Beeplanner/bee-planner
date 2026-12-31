@@ -1,7 +1,7 @@
 """Build the public app: readable page + codes list in, encrypted app out.
 usage: build.py astronomy-vocab.html codes.xlsx   (both stay private)
 Codes marked محبوس are left out, and every build uses a new content key."""
-import base64, glob, hashlib, json, os, re, sys
+import base64, glob, hashlib, json, os, re, subprocess, sys
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from openpyxl import load_workbook
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
@@ -38,7 +38,11 @@ s = s[:k] + open(R + 'tools/install.html', encoding='utf-8').read() + s[k:]
 key, iv, salt = AESGCM.generate_key(256), os.urandom(12), os.urandom(16)
 data = iv + AESGCM(key).encrypt(iv, app.encode(), None)
 name = 'content-' + hashlib.sha256(data).hexdigest()[:12] + '.bin'
-for f in glob.glob(R + 'content-*.bin'): os.remove(f)
+# the published content stays one more release, for apps that are open during an update
+try: live = json.loads(subprocess.check_output(['git', '-C', R, 'show', 'HEAD:keys.json']))['content']
+except Exception: live = None
+for f in glob.glob(R + 'content-*.bin'):
+    if os.path.basename(f) != live: os.remove(f)
 open(R + name, 'wb').write(data)
 keys, off = {}, 0
 for row in load_workbook(sys.argv[2]).active.iter_rows(min_row=4, max_col=6, values_only=True):

@@ -9,10 +9,12 @@ async function refreshKeys() {
   const cache = await caches.open(CACHE);
   const res = await fetch(full('keys.json'), { cache: 'no-cache' });
   if (!res.ok) return res;
-  const want = full((await res.clone().json()).content);
+  const want = full((await res.clone().json()).content), old = await cache.match(full('keys.json'));
+  // the page being opened may still be reading the previous content: keep it until the next refresh
+  const keep = [want, old && full((await old.json()).content)];
   if (!await cache.match(want)) await cache.add(want);
   await cache.put(full('keys.json'), res.clone());
-  for (const r of await cache.keys()) if (/\/content-\w+\.bin$/.test(r.url) && r.url !== want) await cache.delete(r);
+  for (const r of await cache.keys()) if (/\/content-\w+\.bin$/.test(r.url) && !keep.includes(r.url)) await cache.delete(r);
   return res;
 }
 
