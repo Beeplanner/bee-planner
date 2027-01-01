@@ -24,20 +24,18 @@ const from = store.get('bee-src') || (() => {
   store.set('bee-src', s); return s; })();
 
 /* prices */
-const qty = () => Math.max(1, Math.min(cfg && cfg.maxQty || 20, parseInt(digits($('qty').value), 10) || 1));
 const type = () => form.type.value;
 const fee = (t = type()) => { const f = fees && fees.find(x => x.id === +$('wilaya').value); return f ? f[t] : null; };
 function totals() {
-  const p = cfg && cfg.price, s = fee(), q = qty();
-  return { price: p || null, qty: q, shipping: s, total: p && s != null ? p * q + s : null };
+  const p = cfg && cfg.price, s = fee();
+  return { price: p || null, shipping: s, total: p && s != null ? p + s : null };
 }
 const later = 'يُؤكَّد هاتفياً';
 function sum() {
   const t = totals(), w = $('wilaya').value;
   $('sprice').innerHTML = t.price ? (cfg.oldPrice > t.price ? `<s>${money(cfg.oldPrice)}</s>` : '') + money(t.price) : state === 'loading' ? '…' : 'يُعلن قريباً';
-  $('sqty').textContent = t.qty;
   $('sship').textContent = !w ? 'اختر الولاية' : t.shipping != null ? (t.shipping ? money(t.shipping) : 'مجاني') : later;
-  $('stotal').textContent = t.total != null ? money(t.total) : t.price && w ? `${money(t.price * t.qty)} + التوصيل` : '—';
+  $('stotal').textContent = t.total != null ? money(t.total) : t.price && w ? `${money(t.price)} + التوصيل` : '—';
   for (const k of ['home', 'desk']) { const f = fee(k), r = form.querySelector(`[value=${k}]`); $('f' + k).textContent = !w ? '' : f != null ? (f ? money(f) : 'مجاني') : fees ? 'غير متاح لهذه الولاية' : later; r.disabled = !!(w && fees && f == null); }
 }
 function fixType() { if (form.querySelector('[name=type]:checked').disabled) { const o = form.querySelector('[name=type]:not(:disabled)'); if (o) { o.checked = true; return true; } } return false; }
@@ -76,27 +74,24 @@ const digits = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).
 const phone = s => digits(s).replace(/[^\d+]/g, '').replace(/^(?:\+|00)213/, '0').replace(/^213(?=[567]\d{8}$)/, '0').replace(/^00(?=[567])/, '0');
 const RULE = {
   name: v => v.trim().length >= 3 ? '' : 'أدخل الاسم واللقب.',
-  phone: v => /^0[567]\d{8}$/.test(phone(v)) ? '' : 'أدخل رقماً من 10 أرقام يبدأ بـ 05 أو 06 أو 07.',
+  phone: v => /^0[567]\d{8}$/.test(phone(v)) ? '' : 'أدخل رقم هاتفك الذي تستعمله يومياً.',
   wilaya: v => v ? '' : 'اختر الولاية.',
-  commune: v => v ? '' : 'اختر البلدية.',
-  address: v => type() === 'desk' || v.trim().length >= 4 ? '' : 'أدخل عنواناً يصل إليه عامل التوصيل.'
+  commune: v => v ? '' : 'اختر البلدية.'
 };
 function check(k, say = true) { const f = $(k), m = RULE[k](f.value), b = f.closest('.f'); if (say || !m) { b.classList.toggle('bad', !!m); b.querySelector('.e').textContent = m; f.setAttribute('aria-invalid', !!m); } return !m; }
 Object.keys(RULE).forEach(k => { $(k).addEventListener('blur', () => $(k).value && check(k)); $(k).addEventListener('input', () => check(k, false)); });
-const bump = d => { $('qty').value = Math.max(1, Math.min(cfg && cfg.maxQty || 20, qty() + d)); sum(); };
-$('less').onclick = () => bump(-1); $('more').onclick = () => bump(1); $('qty').oninput = sum; $('qty').onblur = () => bump(0);
 
 /* review */
 const dlg = $('dlg'), send = $('send'), msg = $('msg');
 function rows() {
   const t = totals(), lb = s => s.options[s.selectedIndex].textContent;
   const r = [['الاسم', form.name.value.trim()], ['الهاتف', phone($('phone').value)], ['الولاية', lb($('wilaya'))], [type() === 'desk' ? 'بلدية المكتب' : 'البلدية', lb($('commune'))], ['التوصيل', type() === 'desk' ? 'إلى المكتب' : 'إلى المنزل']];
-  if (type() === 'home') r.push(['العنوان', $('address').value.trim()]);
-  r.push(['الكمية', t.qty], ['سعر المجموعة', t.price ? money(t.price) : 'يُعلن قريباً'], ['مصاريف التوصيل', t.shipping != null ? (t.shipping ? money(t.shipping) : 'مجاني') : later], ['المجموع', t.total != null ? money(t.total) : t.price ? `${money(t.price * t.qty)} + التوصيل` : '—']);
+  if (type() === 'home' && $('address').value.trim()) r.push(['العنوان', $('address').value.trim()]);
+  r.push(['السعر', t.price ? money(t.price) : 'يُعلن قريباً'], ['مصاريف التوصيل', t.shipping != null ? (t.shipping ? money(t.shipping) : 'مجاني') : later], ['المجموع', t.total != null ? money(t.total) : t.price ? `${money(t.price)} + التوصيل` : '—']);
   $('dlgl').replaceChildren(...r.map(([a, b], i) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; if (a === 'الهاتف') y.dir = 'ltr'; if (i === r.length - 1) d.className = 'tot'; d.append(x, y); return d; }));
 }
 form.onsubmit = e => {
-  e.preventDefault(); $('qty').value = qty();
+  e.preventDefault();
   const bad = Object.keys(RULE).filter(k => !check(k)); if (bad.length) return $(bad[0]).focus();
   sum(); rows(); send.textContent = 'تأكيد الطلب'; ready(); dlg.showModal();
 };
@@ -113,7 +108,7 @@ let mem = null;
 const cookie = n => (document.cookie.match('(?:^|; )' + n + '=([^;]*)') || [])[1] || '';
 send.onclick = async () => {
   if (busy || state !== 'open') return; busy = true; send.disabled = true; $('edit').disabled = true; send.textContent = 'جاري التسجيل…'; msg.textContent = '';
-  const t = totals(), o = { name: form.name.value.trim(), phone: phone($('phone').value), wilaya: +$('wilaya').value, commune: $('commune').value, type: type(), address: type() === 'home' ? $('address').value.trim() : '', qty: t.qty, notes: $('notes').value.trim(), website: $('website').value };
+  const t = totals(), o = { name: form.name.value.trim(), phone: phone($('phone').value), wilaya: +$('wilaya').value, commune: $('commune').value, type: type(), address: type() === 'home' ? $('address').value.trim() : '', notes: $('notes').value.trim(), website: $('website').value };
   const s = JSON.stringify(o), k = mem && mem.s === s ? mem.k : key(s), ads = window.PIXEL.agreed();
   let r = null;
   try {
@@ -121,7 +116,7 @@ send.onclick = async () => {
       fbp: ads ? cookie('_fbp') : '', fbc: ads ? cookie('_fbc') || (from.fbclid ? `fb.1.${from.at}.${from.fbclid}` : '') : '' }, 45000);
   } catch (e) { /* no answer: r stays null */ }
   busy = false; send.disabled = false; $('edit').disabled = false; send.textContent = 'تأكيد الطلب';
-  if (r && r.ok && r.orderId) { window.PIXEL.track('Lead', { currency: 'DZD', value: r.total || (r.price * r.qty) || 0, content_name: 'Bee Language' }, 'lead-' + k); dlg.close(); return done(r, o); }
+  if (r && r.ok && r.orderId) { window.PIXEL.track('Lead', { currency: 'DZD', value: r.total || r.price || 0, content_name: 'Bee Language' }, 'lead-' + k); dlg.close(); return done(r, o); }
   if (!r) { send.textContent = 'أعد المحاولة'; msg.textContent = 'لم يصلنا تأكيد بتسجيل طلبك. أعد المحاولة بأمان، فلن يُسجَّل الطلب مرتين.'; return; }
   if (r.error === 'price_changed' && r.quote) { cfg.price = r.quote.price; const f = fees && fees.find(x => x.id === o.wilaya); if (r.quote.shipping == null) fees = null; else if (f) f[o.type] = r.quote.shipping; else await load(); sum(); rows(); msg.textContent = 'تغيّر السعر أو مصاريف التوصيل منذ فتحت الصفحة. راجع المجموع الجديد ثم أكّد.'; return; }
   if (r.error === 'invalid') { dlg.close(); const k2 = (r.fields || []).find(f => RULE[f]); if (k2) { const b = $(k2).closest('.f'); b.classList.add('bad'); b.querySelector('.e').textContent = 'تحقق من هذه المعلومة.'; $(k2).focus(); } return; }
@@ -138,7 +133,7 @@ function done(r, o) {
 /* events: the product was really seen, and the form really started */
 const ev = { currency: 'DZD', content_name: 'Bee Language', content_type: 'product' };
 new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { io.disconnect(); window.PIXEL.track('ViewContent', ev); } }, { threshold: .25 }).observe($('units'));
-form.addEventListener('input', () => window.PIXEL.track('InitiateCheckout', { ...ev, ...(cfg && cfg.price ? { value: cfg.price * qty() } : {}) }), { once: true });
+form.addEventListener('input', () => window.PIXEL.track('InitiateCheckout', { ...ev, ...(cfg && cfg.price ? { value: cfg.price } : {}) }), { once: true });
 
 async function load() {
   if (!API) return;

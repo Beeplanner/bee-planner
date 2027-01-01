@@ -11,7 +11,7 @@ const COLS = ['Order ID', 'Date', 'Customer Name', 'Phone', 'Wilaya', 'Commune',
 const C = COLS.reduce((o, n, i) => { o[n] = i + 1; return o; }, {});
 const STATUS = ['جديد', 'مؤكد', 'أُرسل للتوصيل', 'تم التسليم', 'مرتجع', 'ملغى', 'تحقق يدوياً'];
 const HOME = 'إلى المنزل', DESK = 'إلى المكتب', CONFIRM_LATER = 'يُؤكَّد هاتفياً';
-const SECRETS = ['ECO_TOKEN', 'TG_TOKEN'], SETTINGS = ['PRICE', 'OLD_PRICE', 'PROMO', 'MAX_QTY', 'COD', 'PIXEL_ID', 'ECO_URL', 'TG_CHAT'];
+const SECRETS = ['ECO_TOKEN', 'TG_TOKEN'], SETTINGS = ['PRICE', 'OLD_PRICE', 'PROMO', 'COD', 'PIXEL_ID', 'ECO_URL', 'TG_CHAT'];
 
 /* ───────── visitors ───────── */
 
@@ -39,7 +39,7 @@ function doPost(e) {
 
 function config_() {
   const p = props_(), price = num_(p.PRICE);
-  return { ok: true, price: price, oldPrice: num_(p.OLD_PRICE), promo: p.PROMO || '', maxQty: num_(p.MAX_QTY) || 20, cod: p.COD === '1', pixelId: p.PIXEL_ID || '', shipping: fees_() };
+  return { ok: true, price: price, oldPrice: num_(p.OLD_PRICE), promo: p.PROMO || '', cod: p.COD === '1', pixelId: p.PIXEL_ID || '', shipping: fees_() };
 }
 
 /* ───────── recording an order ───────── */
@@ -54,9 +54,7 @@ function order_(o) {
   if (!(x.wilaya >= 1 && x.wilaya <= 69)) bad.push('wilaya');
   if (!x.commune) bad.push('commune');
   if (x.type !== 'home' && x.type !== 'desk') bad.push('type');
-  if (x.type === 'home' && x.address.length < 4) bad.push('address');
-  const p = props_(), price = num_(p.PRICE), max = num_(p.MAX_QTY) || 20;
-  if (!(Number.isInteger(x.qty) && x.qty >= 1 && x.qty <= max)) bad.push('qty');
+  const p = props_(), price = num_(p.PRICE);
   if (bad.length) return { ok: false, error: 'invalid', fields: bad };
 
   /* a retry of an order that is already in the sheet gets the same answer, before any other check */
@@ -92,7 +90,7 @@ function order_(o) {
 function clean_(o) {
   const s = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   return { key: s(o.key, 40), name: s(o.name, 80), phone: s(o.phone, 20).replace(/\D/g, ''), wilaya: Number(o.wilaya), wilayaName: s(o.wilayaName, 40), commune: s(o.commune, 80), type: s(o.type, 5), address: s(o.address, 160),
-    qty: Number(o.qty), notes: s(o.notes, 300), source: s(o.source, 120), campaign: s(o.campaign, 360), eventId: s(o.eventId, 60), fbp: s(o.fbp, 120), fbc: s(o.fbc, 460) };
+    qty: 1, /* one per order */ notes: s(o.notes, 300), source: s(o.source, 120), campaign: s(o.campaign, 360), eventId: s(o.eventId, 60), fbp: s(o.fbp, 120), fbc: s(o.fbc, 460) };
 }
 /* text that starts like a formula stays text */
 function text_(s) { return /^[=+\-@']/.test(s) ? "'" + s : s; }
@@ -209,7 +207,7 @@ function openSettings() {
 function readSettings() { const p = props_(), o = {}; SETTINGS.forEach(k => { o[k] = p[k] || ''; }); SECRETS.forEach(k => { o[k] = !!p[k]; }); return o; }
 function saveSettings(o) {
   const st = PropertiesService.getScriptProperties(), v = k => String(o[k] == null ? '' : o[k]).trim();
-  ['PRICE', 'OLD_PRICE', 'MAX_QTY'].forEach(k => { if (v(k) && !num_(v(k))) throw Error('أدخل رقماً صحيحاً: ' + k); });
+  ['PRICE', 'OLD_PRICE'].forEach(k => { if (v(k) && !num_(v(k))) throw Error('أدخل رقماً صحيحاً: ' + k); });
   if (v('PIXEL_ID') && !/^\d{5,20}$/.test(v('PIXEL_ID'))) throw Error('Pixel ID أرقام فقط');
   let url = v('ECO_URL'); if (url) { const m = url.match(/^(?:https:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?:\/.*)?$/i); if (!m) throw Error('رابط EcoTrack غير صحيح'); url = 'https://' + m[1].toLowerCase(); }
   /* a token is never sent to a new address by accident: a changed address asks for the token again */
@@ -282,12 +280,12 @@ function log_(where, err) { console.error(where + ': ' + String((err && err.mess
 const FORM_ = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>
 body{font:15px/1.7 Tahoma,sans-serif;color:#141a3c;margin:4px 8px}fieldset{border:0;border-top:2px solid #f4ae1a;padding:8px 0 14px;margin:0}legend{font-weight:bold;padding-inline-end:10px}
 label{display:block;margin-top:8px}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:8px;border:1px solid #b9bfd6;border-radius:8px;font:inherit}button{font:inherit;padding:8px 16px;border:0;border-radius:8px;background:#141a3c;color:#fff;margin:8px 0 0 6px;cursor:pointer}button.s{background:#e5e8f6;color:#141a3c}#m{position:sticky;bottom:0;background:#fff6df;padding:8px;border-radius:8px;margin-top:10px;min-height:26px}small{color:#4b5275}</style>
-<fieldset><legend>السعر</legend><label>سعر المجموعة (دج)<input id="PRICE" inputmode="numeric"></label><label>السعر قبل التخفيض <small>(اختياري)</small><input id="OLD_PRICE" inputmode="numeric"></label><label>نص العرض <small>(اختياري)</small><input id="PROMO" maxlength="120"></label><label>أقصى كمية في الطلب<input id="MAX_QTY" inputmode="numeric" placeholder="20"></label><label><input id="COD" type="checkbox"> الدفع عند الاستلام متاح</label></fieldset>
+<fieldset><legend>السعر</legend><label>السعر (دج)<input id="PRICE" inputmode="numeric"></label><label>السعر قبل التخفيض <small>(اختياري)</small><input id="OLD_PRICE" inputmode="numeric"></label><label>نص العرض <small>(اختياري)</small><input id="PROMO" maxlength="120"></label><label><input id="COD" type="checkbox"> الدفع عند الاستلام متاح</label></fieldset>
 <fieldset><legend>Telegram</legend><label>Token البوت <small id="sTG_TOKEN"></small><input id="TG_TOKEN" type="password" autocomplete="off" dir="ltr"></label><label>رقم المحادثة<input id="TG_CHAT" dir="ltr"></label><button class="s" onclick="chat()">اكتشف المحادثة</button><button class="s" onclick="run('testTelegram')">جرّب الإرسال</button></fieldset>
 <fieldset><legend>EcoTrack</legend><label>رابط المنصة<input id="ECO_URL" dir="ltr" placeholder="https://company.ecotrack.dz"></label><label>API Token <small id="sECO_TOKEN"></small><input id="ECO_TOKEN" type="password" autocomplete="off" dir="ltr"></label><button class="s" onclick="run('testEcotrack')">جرّب الاتصال</button></fieldset>
 <fieldset><legend>Meta Pixel</legend><label>Pixel ID<input id="PIXEL_ID" dir="ltr" inputmode="numeric"></label></fieldset>
 <button onclick="save()">حفظ</button><div id="m" role="status"></div><script>
-const $=i=>document.getElementById(i),T=['PRICE','OLD_PRICE','PROMO','MAX_QTY','PIXEL_ID','ECO_URL','TG_CHAT'],S=['TG_TOKEN','ECO_TOKEN'],say=t=>{$('m').textContent=t},bad=e=>say(e.message);
+const $=i=>document.getElementById(i),T=['PRICE','OLD_PRICE','PROMO','PIXEL_ID','ECO_URL','TG_CHAT'],S=['TG_TOKEN','ECO_TOKEN'],say=t=>{$('m').textContent=t},bad=e=>say(e.message);
 function fill(o){T.forEach(k=>$(k).value=o[k]);$('COD').checked=o.COD==='1';S.forEach(k=>{$(k).value='';$('s'+k).textContent=o[k]?'(محفوظ، اتركه فارغاً للإبقاء عليه)':'(غير محفوظ)'})}
 function save(){say('جاري الحفظ…');const o={COD:$('COD').checked?'1':''};T.concat(S).forEach(k=>o[k]=$(k).value);google.script.run.withFailureHandler(bad).withSuccessHandler(r=>{fill(r);say('حُفظت الإعدادات.')}).saveSettings(o)}
 function run(f){say('لحظة…');google.script.run.withFailureHandler(bad).withSuccessHandler(say)[f]()}
