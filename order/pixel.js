@@ -1,4 +1,4 @@
-/* Meta Pixel. Loads only when a Pixel ID is set and the visitor agreed. Each event goes out once with its own
+/* Meta Pixel. Loads as soon as a Pixel ID is set, unless the visitor turned it off (button in the footer). Each event goes out once with its own
    event ID, so the Conversions API can later send the same event without it being counted twice.
    Lead and Purchase go out once per order, only after the order is written in the sheet (the owner's choice:
    Purchase counts confirmed requests, so an order later cancelled or returned stays counted). */
@@ -7,13 +7,13 @@ const KEY = 'bee-ads', get = (s, k) => { try { return s.getItem(k); } catch (e) 
 const box = document.getElementById('consent'), again = document.getElementById('privacy');
 let id = '', on = false; const waiting = new Map(), sent = new Set();
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-const agreed = () => get(localStorage, KEY) === 'yes';
+const allowed = () => get(localStorage, KEY) !== 'no';
 const one = (name, eid) => name === 'Lead' || name === 'Purchase' ? eid : name; /* per order, or per visit */
 function fire(name, data, eid) { const k = one(name, eid); if (sent.has(k)) return; sent.add(k); window.fbq('track', name, data, { eventID: eid }); }
-/* events that happen before the answer wait for it, and are dropped on a refusal */
+/* events that happen before the Pixel ID arrives wait for it */
 function track(name, data = {}, eid = uuid()) { if (on) fire(name, data, eid); else if (!waiting.has(one(name, eid))) waiting.set(one(name, eid), [name, data, eid]); return eid; }
 function load() {
-  if (on || !id || !agreed()) return; on = true;
+  if (on || !id || !allowed()) return; on = true;
   /* the standard Meta loader */
   const f = window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); };
   window._fbq = f; f.push = f; f.loaded = true; f.version = '2.0'; f.queue = [];
@@ -27,6 +27,6 @@ again.onclick = () => { box.hidden = false; };
 track('PageView');
 return {
   track, agreed: () => on,
-  start(pixel) { if (!/^\d{5,20}$/.test(pixel || '')) return; id = pixel; again.hidden = false; if (agreed()) load(); else if (get(localStorage, KEY) !== 'no') box.hidden = false; }
+  start(pixel) { if (!/^\d{5,20}$/.test(pixel || '')) return; id = pixel; again.hidden = document.getElementById('adnote').hidden = false; load(); }
 };
 })();
