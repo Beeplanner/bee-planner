@@ -1,0 +1,59 @@
+/* The nine unit identities, taken unchanged from the Bee Planner app (../index.html). */
+[data-u=astro]{--ar:157 140 255;--br:109 224 255;--base:#0b0a24;--baser:11 10 36;--mid:#3b2590;--on:#130d38;--mut:#c6c1ee}
+[data-u=ethics]{--ar:79 209 165;--br:208 240 120;--base:#04201f;--baser:4 32 31;--mid:#0f6350;--on:#022019;--mut:#b6dccf}
+[data-u=ads]{--ar:255 143 107;--br:255 210 63;--base:#260b1e;--baser:38 11 30;--mid:#8a2a3c;--on:#35100a;--mut:#eec6c2}
+[data-u=ancient]{--ar:230 184 92;--br:76 195 199;--base:#1e1109;--baser:30 17 9;--mid:#74490f;--on:#2b1a02;--mut:#e2cfab}
+[data-u=edu]{--ar:92 196 255;--br:255 224 102;--base:#06182f;--baser:6 24 47;--mid:#13558c;--on:#04203a;--mut:#b9d3ec}
+[data-u=feel]{--ar:255 143 199;--br:183 155 255;--base:#260b29;--baser:38 11 41;--mid:#7a2470;--on:#3b0a28;--mut:#ebc3df}
+[data-u=hist]{--ar:217 160 102;--br:232 220 184;--base:#1d100f;--baser:29 16 15;--mid:#5b3328;--on:#2d1705;--mut:#ddc6b0}
+[data-u=argu]{--ar:107 216 224;--br:255 171 122;--base:#04191f;--baser:4 25 31;--mid:#0f5a66;--on:#032127;--mut:#b4d6da}
+[data-u=appel]{--ar:255 123 138;--br:255 217 160;--base:#200717;--baser:32 7 23;--mid:#86193d;--on:#37060f;--mut:#efc0c8}
+/* Astronomy – orbit */
+.orb{border-radius:50%;border:1.5px solid rgb(var(--ar)/.32);animation:turn 60s linear infinite}
+.orb i{position:absolute;border-radius:50%;background:radial-gradient(circle at 30% 30%,var(--c1),var(--c2));box-shadow:0 0 22px -2px var(--c1)}
+@keyframes turn{to{transform:rotate(360deg)}}
+.saturn{left:-60px;bottom:4%;width:clamp(190px,27vw,390px);animation:sat 13s var(--sway) infinite alternate}@keyframes sat{from{transform:rotate(-5deg)}to{transform:translate(16px,-24px) rotate(5deg)}}
+.shoot{width:150px;height:2px;border-radius:9px;background:linear-gradient(90deg,transparent,#fff);rotate:152deg;opacity:0;animation:shoot 13s var(--ez) infinite}
+@keyframes shoot{0%,72%{transform:translateX(0);opacity:0}76%{opacity:.9}88%,to{transform:translateX(62vmax);opacity:0}}
+.orb.pc>i{display:block}
+/* Ethics – balance */
+.scale{left:max(22px,calc(50% - 660px));bottom:7%;width:clamp(210px,25vw,350px);aspect-ratio:1/1.05}
+.scale>*{position:absolute}.beam{inset:0;transform-origin:50% 15%;animation:beam 9s var(--sway) infinite alternate}@keyframes beam{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+.pan{position:absolute;width:44%;top:15%;transform-origin:50% 0;animation:pan 9s var(--sway) infinite alternate}@keyframes pan{from{transform:rotate(6deg)}to{transform:rotate(-6deg)}}
+.cols{right:0;bottom:0;width:min(46vw,470px);height:42vh;display:flex;gap:4%;align-items:flex-end}.cols i{flex:1;border-radius:10px 10px 0 0;background:linear-gradient(rgb(var(--ar)/.42),rgb(var(--ar)/.03));transform-origin:bottom;animation:col 8s var(--sway) infinite alternate}@keyframes col{from{transform:scaleY(.8)}}
+.coin{animation:coin 17s var(--sway) infinite alternate}.coin svg{animation:spin3 7s var(--sway) infinite alternate}@keyframes coin{to{transform:translate(18px,-90px)}}@keyframes spin3{from{transform:rotateY(-50deg)}to{transform:rotateY(50deg)}}
+/* Advertising – broadcast */
+.mega{left:max(-22px,calc(50% - 690px));bottom:9%;width:clamp(170px,22vw,310px);transform-origin:20% 80%;animation:mega 5s var(--sway) infinite alternate}@keyframes mega{from{transform:rotate(-4deg)}to{transform:rotate(3deg) scale(1.03)}}
+.wave{left:max(130px,calc(50% - 440px));bottom:calc(9% + 90px);width:220px;height:220px;margin:-110px;border-radius:50%;border:2px solid rgb(var(--br)/.7);opacity:0;animation:wave 6s cubic-bezier(.2,.6,.4,1) infinite}@keyframes wave{0%{transform:scale(.25);opacity:0}20%{opacity:.55}to{transform:scale(3.4);opacity:0}}
+.tag{top:-6px;transform-origin:50% 0;animation:tag 6s var(--sway) infinite alternate}@keyframes tag{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+.shield{animation:sat 11s var(--sway) infinite alternate}
+/* Ancient civilizations – rising stone */
+.sun{right:8%;top:9%;width:clamp(130px,19vw,270px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ffe2a0 0 34%,#f0a94a 58%,#f0a94a00 72%);opacity:.62;animation:sun 24s var(--sway) infinite alternate}@keyframes sun{from{transform:translateY(60px)}to{transform:translateY(-14px)}}
+.land{left:0;bottom:-1px;width:100%}.land svg{height:clamp(170px,34vh,340px)}
+.dust{border-radius:50%;background:#ffe0a0;animation:dust 19s var(--sway) infinite alternate}@keyframes dust{from{transform:translate(-9vw,0);opacity:.05}50%{opacity:.7}to{transform:translate(12vw,-34px);opacity:.1}}
+/* Education – turning page */
+.plane{width:62px;left:0;animation:planeX 24s linear infinite}.plane svg{animation:planeY 6s var(--sway) infinite alternate}@keyframes planeX{from{transform:translateX(-90px)}to{transform:translateX(calc(100vw + 90px))}}@keyframes planeY{from{transform:translateY(-26px) rotate(9deg)}to{transform:translateY(30px) rotate(-11deg)}}
+.books{right:max(-14px,calc(50% - 690px));bottom:0;width:clamp(180px,24vw,340px)}.cap{animation:cap 7s var(--sway) infinite alternate;transform-box:fill-box}@keyframes cap{from{transform:translateY(6px) rotate(-3deg)}to{transform:translateY(-14px) rotate(4deg)}}
+.sym{font:600 clamp(26px,3.4vw,52px)/1 Outfit,sans-serif;opacity:.42;animation:sym 12s var(--sway) infinite alternate}@keyframes sym{from{transform:translateY(16px) rotate(-10deg)}to{transform:translateY(-26px) rotate(9deg)}}
+/* Feelings – bloom and heartbeat */
+.blob{border-radius:46% 54% 60% 40%/50% 42% 58% 50%;animation:blob 18s var(--sway) infinite alternate}@keyframes blob{from{transform:rotate(-14deg) scale(.94)}to{transform:translate(4vw,-3vh) rotate(26deg) scale(1.1)}}
+.heart{animation:rise 18s var(--sway) infinite}.heart svg{animation:beat 3.2s var(--sway) infinite}
+@keyframes rise{0%{transform:translate(0,12vh);opacity:0}18%{opacity:.75}55%{transform:translate(26px,-30vh)}85%{opacity:.5}to{transform:translate(-12px,-66vh);opacity:0}}@keyframes beat{0%,42%,to{transform:scale(1)}14%{transform:scale(1.13)}28%{transform:scale(1.03)}}
+.sea{left:-20%;bottom:-12px;width:140%}.sea svg{height:clamp(90px,17vh,170px)}.sea{animation:sea 14s var(--sway) infinite alternate}@keyframes sea{from{transform:translateX(-6%)}to{transform:translateX(7%)}}
+/* Texte historique – unrolled scroll */
+.rose{right:max(-70px,calc(50% - 720px));top:9%;width:clamp(210px,26vw,390px);opacity:.75}.needle{transform-origin:100px 100px;animation:needle 15s var(--sway) infinite alternate}@keyframes needle{from{transform:rotate(-38deg)}to{transform:rotate(52deg)}}
+.quill{left:max(4px,calc(50% - 640px));bottom:12%;width:clamp(120px,15vw,220px);transform-origin:12% 95%;animation:quill 5.5s var(--sway) infinite alternate}@keyframes quill{from{transform:rotate(-5deg)}to{transform:translate(38px,4px) rotate(6deg)}}
+.leaf{animation:leaf 24s var(--sway) infinite}@keyframes leaf{0%{transform:translate(0,-14vh) rotate(-30deg);opacity:0}15%{opacity:.6}50%{transform:translate(60px,44vh) rotate(40deg)}85%{opacity:.4}to{transform:translate(-20px,96vh) rotate(-16deg);opacity:0}}
+/* Argumentation – two voices */
+.say{animation:say 12s var(--ez) infinite}@keyframes say{0%{transform:scale(.7) translateY(16px);opacity:0}12%,58%{transform:none;opacity:1}72%,to{transform:translateY(-18px);opacity:0}}
+.say circle{animation:dot 1.8s var(--sway) infinite alternate}.say circle:nth-of-type(2){animation-delay:.3s}.say circle:nth-of-type(3){animation-delay:.6s}@keyframes dot{from{opacity:.3}}
+.quo{font:800 clamp(150px,24vw,360px)/.8 Outfit,sans-serif;opacity:.13;animation:sat 16s var(--sway) infinite alternate}
+/* L'appel – poster rays and raised hands */
+.rays{left:50%;bottom:-75vmax;width:150vmax;height:150vmax;margin-left:-75vmax;border-radius:50%;background:repeating-conic-gradient(rgb(var(--ar)/.17) 0 7.5deg,transparent 0 15deg);-webkit-mask:radial-gradient(#000,transparent 68%);mask:radial-gradient(#000,transparent 68%);animation:turn 150s linear infinite}
+.hand{bottom:-24px;transform-origin:50% 100%;animation:hand 4.6s var(--sway) infinite alternate}@keyframes hand{from{transform:translateY(20px) rotate(-6deg)}to{transform:translateY(-10px) rotate(6deg)}}
+.flag{animation:tag 7s var(--sway) infinite alternate;transform-origin:8% 100%}
+.dove{width:clamp(46px,6vw,84px);animation:dove 22s var(--sway) infinite alternate}@keyframes dove{from{transform:translate(-5vw,5vh) rotate(5deg)}to{transform:translate(11vw,-6vh) rotate(-7deg)}}
+.pc{position:absolute;display:block;direction:ltr}.pc svg{display:block;width:100%;height:auto;overflow:visible}
+.hbee{left:-70px;top:16%;width:44px;animation:hx 26s linear infinite}.hbee>svg{animation:hy 2.6s var(--sway) infinite alternate}
+@keyframes hx{from{transform:translate3d(-10vw,0,0)}50%{transform:translate3d(55vw,-7vh,0)}to{transform:translate3d(118vw,9vh,0)}}@keyframes hy{from{transform:translateY(-14px) rotate(6deg)}to{transform:translateY(16px) rotate(-6deg)}}
+.hstar{border-radius:50%;background:#fff;animation:hst 3.5s var(--sway) infinite alternate}@keyframes hst{from{opacity:.15}to{opacity:.85}}

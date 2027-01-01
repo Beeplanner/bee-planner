@@ -1,0 +1,296 @@
+/**
+ * Bee Language – orders backend (Google Apps Script, bound to the orders sheet).
+ * Receives orders from the page, writes one row per order, then notifies Telegram.
+ * Nothing here is secret: every key is typed in the sheet, menu "Bee Language" > "الإعدادات",
+ * and kept in the script properties. Visitors can read the price and delivery fees, never the orders.
+ * Setup steps: README.md beside this file.
+ */
+const TAB = 'الطلبات', PRODUCT = 'Bee Language', ZONE = 'Africa/Algiers';
+const COLS = ['Order ID', 'Date', 'Customer Name', 'Phone', 'Wilaya', 'Commune', 'Delivery Type', 'Address', 'Product', 'Quantity', 'Product Price', 'Shipping Price', 'Total', 'Status', 'Tracking Number', 'Source',
+  'Campaign', 'Notes', 'Review', 'Telegram', 'Wilaya Code', 'Request Key', 'Event ID', 'FBP', 'FBC'];
+const C = COLS.reduce((o, n, i) => { o[n] = i + 1; return o; }, {});
+const STATUS = ['جديد', 'مؤكد', 'أُرسل للتوصيل', 'تم التسليم', 'مرتجع', 'ملغى', 'تحقق يدوياً'];
+const HOME = 'إلى المنزل', DESK = 'إلى المكتب', CONFIRM_LATER = 'يُؤكَّد هاتفياً';
+const SECRETS = ['ECO_TOKEN', 'TG_TOKEN'], SETTINGS = ['PRICE', 'OLD_PRICE', 'PROMO', 'MAX_QTY', 'COD', 'PIXEL_ID', 'ECO_URL', 'TG_CHAT'];
+
+/* ───────── visitors ───────── */
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  try {
+    if (p.action === 'config') return json_(config_());
+    if (p.action === 'communes') return json_(communesAnswer_(p.w));
+    return json_({ ok: false, error: 'unknown' });
+  } catch (err) { log_('get', err); return json_({ ok: false, error: 'server' }); }
+}
+
+function doPost(e) {
+  let o, saved;
+  try {
+    const raw = (e && e.postData && e.postData.contents) || '';
+    if (!raw || raw.length > 6000) return json_({ ok: false, error: 'invalid', fields: [] });
+    o = JSON.parse(raw);
+  } catch (err) { return json_({ ok: false, error: 'invalid', fields: [] }); }
+  try { saved = order_(o); } catch (err) { log_('order', err); return json_({ ok: false, error: 'server' }); }
+  /* only a recorded, new order is announced; a Telegram failure never changes the customer's answer */
+  if (saved.ok && !saved.duplicate) { try { notify_(saved.orderId); } catch (err) { log_('telegram', err); } }
+  return json_(saved);
+}
+
+function config_() {
+  const p = props_(), price = num_(p.PRICE);
+  return { ok: true, price: price, oldPrice: num_(p.OLD_PRICE), promo: p.PROMO || '', maxQty: num_(p.MAX_QTY) || 20, cod: p.COD === '1', pixelId: p.PIXEL_ID || '', shipping: fees_() };
+}
+
+/* ───────── recording an order ───────── */
+
+function order_(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, error: 'invalid', fields: [] };
+  if (o.website) return { ok: false, error: 'rejected' };
+  const x = clean_(o), bad = [];
+  if (!/^[0-9a-f]{32}$/.test(x.key)) bad.push('key');
+  if (x.name.length < 3) bad.push('name');
+  if (!/^0[567]\d{8}$/.test(x.phone)) bad.push('phone');
+  if (!(x.wilaya >= 1 && x.wilaya <= 69)) bad.push('wilaya');
+  if (!x.commune) bad.push('commune');
+  if (x.type !== 'home' && x.type !== 'desk') bad.push('type');
+  if (x.type === 'home' && x.address.length < 4) bad.push('address');
+  const p = props_(), price = num_(p.PRICE), max = num_(p.MAX_QTY) || 20;
+  if (!(Number.isInteger(x.qty) && x.qty >= 1 && x.qty <= max)) bad.push('qty');
+  if (bad.length) return { ok: false, error: 'invalid', fields: bad };
+
+  /* a retry of an order that is already in the sheet gets the same answer, before any other check */
+  const sh = sheet_(), before = byKey_(sh, x.key); if (before) return before;
+  if (!price) return { ok: false, error: 'closed' };
+  const fees = fees_(), f = fees && fees.find(w => w.id === x.wilaya), known = fees ? communes_(x.wilaya) : null;
+  if (fees && (!f || f[x.type] == null)) return { ok: false, error: 'invalid', fields: ['wilaya'] };
+  if (known && !known.some(c => c.n === x.commune && (x.type === 'home' || c.d))) return { ok: false, error: 'invalid', fields: ['commune'] };
+  const ship = f ? f[x.type] : null, total = ship == null ? null : price * x.qty + ship, q = o.quote || {};
+  if (q.price !== price || (q.shipping == null ? null : q.shipping) !== ship) return { ok: false, error: 'price_changed', quote: { price: price, shipping: ship, total: total } };
+  if (tooMany_('p' + x.phone, 5) || tooMany_('all', 120)) return { ok: false, error: 'rate' };
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  try {
+    const again = byKey_(sh, x.key); if (again) return again;
+    const id = newId_(sh), now = new Date(), row = [];
+    const put = (n, v) => { row[C[n] - 1] = v; };
+    COLS.forEach(n => put(n, ''));
+    put('Order ID', id); put('Date', Utilities.formatDate(now, ZONE, 'yyyy-MM-dd HH:mm:ss')); put('Customer Name', text_(x.name)); put('Phone', "'" + x.phone);
+    put('Wilaya', text_(String(x.wilaya).padStart(2, '0') + ' ' + ((f && f.name) || x.wilayaName))); put('Commune', text_(x.commune)); put('Delivery Type', x.type === 'desk' ? DESK : HOME); put('Address', text_(x.address));
+    put('Product', PRODUCT); put('Quantity', x.qty); put('Product Price', price); put('Shipping Price', ship == null ? CONFIRM_LATER : ship); put('Total', total == null ? '' : total);
+    put('Status', STATUS[0]); put('Source', text_(x.source)); put('Campaign', text_(x.campaign)); put('Notes', text_(x.notes)); put('Review', similar_(sh, x, now)); put('Telegram', 'في الانتظار');
+    put('Wilaya Code', x.wilaya); put('Request Key', x.key); put('Event ID', text_(x.eventId)); put('FBP', text_(x.fbp)); put('FBC', text_(x.fbc));
+    const at = sh.getLastRow() + 1;
+    sh.getRange(at, 1, 1, COLS.length).setValues([row]); SpreadsheetApp.flush();
+    /* read it back: the page says "recorded" only when the row is really there */
+    if (sh.getRange(at, C['Order ID']).getValue() !== id) throw Error('row not written');
+    return { ok: true, orderId: id, price: price, qty: x.qty, shipping: ship, total: total };
+  } finally { lock.releaseLock(); }
+}
+
+function clean_(o) {
+  const s = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  return { key: s(o.key, 40), name: s(o.name, 80), phone: s(o.phone, 20).replace(/\D/g, ''), wilaya: Number(o.wilaya), wilayaName: s(o.wilayaName, 40), commune: s(o.commune, 80), type: s(o.type, 5), address: s(o.address, 160),
+    qty: Number(o.qty), notes: s(o.notes, 300), source: s(o.source, 120), campaign: s(o.campaign, 360), eventId: s(o.eventId, 60), fbp: s(o.fbp, 120), fbc: s(o.fbc, 460) };
+}
+/* text that starts like a formula stays text */
+function text_(s) { return /^[=+\-@']/.test(s) ? "'" + s : s; }
+function num_(v) { const n = Number(v); return v != null && v !== '' && isFinite(n) && n > 0 ? n : null; }
+
+function rows_(sh) { const n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, COLS.length).getValues() : []; }
+function findRow_(sh, col, v) {
+  const n = sh.getLastRow() - 1; if (n < 1) return 0;
+  const hit = sh.getRange(2, C[col], n, 1).createTextFinder(v).matchEntireCell(true).findNext();
+  return hit ? hit.getRow() : 0;
+}
+function byKey_(sh, key) {
+  const r = findRow_(sh, 'Request Key', key); if (!r) return null;
+  const v = sh.getRange(r, 1, 1, COLS.length).getValues()[0], g = n => v[C[n] - 1], ship = g('Shipping Price');
+  return { ok: true, duplicate: true, orderId: g('Order ID'), price: g('Product Price'), qty: g('Quantity'), shipping: typeof ship === 'number' ? ship : null, total: g('Total') === '' ? null : g('Total') };
+}
+function newId_(sh) {
+  const abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', day = Utilities.formatDate(new Date(), ZONE, 'yyMMdd');
+  for (let i = 0; i < 20; i++) {
+    const hex = Utilities.getUuid().replace(/-/g, ''); let c = '';
+    for (let j = 0; j < 5; j++) c += abc[parseInt(hex.substr(j * 2, 2), 16) % abc.length];
+    const id = 'BL-' + day + '-' + c; if (!findRow_(sh, 'Order ID', id)) return id;
+  }
+  throw Error('no id');
+}
+/* a second order from the same phone is accepted, and only marked for a look */
+function similar_(sh, x, now) {
+  const last = rows_(sh).slice(-300).reverse().find(r => String(r[C.Phone - 1]).replace(/\D/g, '') === x.phone && r[C.Status - 1] !== 'ملغى');
+  if (!last) return '';
+  const today = Utilities.formatDate(now, ZONE, 'yyyy-MM-dd'), d = last[C.Date - 1], day = d instanceof Date ? Utilities.formatDate(d, ZONE, 'yyyy-MM-dd') : String(d).slice(0, 10);
+  return (day === today ? 'طلب ثانٍ في نفس اليوم، راجع ' : 'زبون سابق، راجع ') + last[C['Order ID'] - 1];
+}
+/* counts within 10 minutes */
+function tooMany_(k, max) { const c = CacheService.getScriptCache(), key = 'rate-' + k, n = Number(c.get(key) || 0) + 1; c.put(key, String(n), 600); return n > max; }
+
+/* ───────── EcoTrack: GET get/wilayas, get/communes?wilaya_id=, get/fees · POST create/order · Bearer token ───────── */
+
+function eco_(path, opt) {
+  const p = props_(); if (!p.ECO_URL || !p.ECO_TOKEN) return null;
+  const r = UrlFetchApp.fetch(p.ECO_URL + '/api/v1/' + path, Object.assign({ muteHttpExceptions: true, followRedirects: false, headers: { Authorization: 'Bearer ' + p.ECO_TOKEN, Accept: 'application/json' } }, opt || {}));
+  let body = null; try { body = JSON.parse(r.getContentText()); } catch (err) { /* not JSON */ }
+  return { code: r.getResponseCode(), body: body };
+}
+const list_ = v => Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : [];
+
+/* [{id,name,home,desk}], or null when EcoTrack is not set or never answered. A fee that is missing or 0 means "not offered". */
+function fees_() {
+  const p = props_(); if (!p.ECO_URL || !p.ECO_TOKEN) return null;
+  const c = CacheService.getScriptCache(), hit = c.get('fees'); if (hit) return JSON.parse(hit);
+  try {
+    const f = eco_('get/fees'), w = eco_('get/wilayas'); if (f.code !== 200 || w.code !== 200 || !f.body) throw Error('ecotrack ' + f.code + '/' + w.code);
+    const names = {}; list_(w.body).forEach(x => { names[Number(x.wilaya_id)] = String(x.wilaya_name || ''); });
+    const out = list_(f.body.livraison).map(x => ({ id: Number(x.wilaya_id), name: names[Number(x.wilaya_id)] || '', home: num_(x.tarif), desk: num_(x.tarif_stopdesk) })).filter(x => x.id && x.name && (x.home != null || x.desk != null));
+    if (!out.length) throw Error('ecotrack no fees');
+    const s = JSON.stringify(out); c.put('fees', s, 3600); PropertiesService.getScriptProperties().setProperty('FEES_LAST', s);
+    return out;
+  } catch (err) { log_('fees', err); if (p.FEES_LAST) { c.put('fees', p.FEES_LAST, 300); return JSON.parse(p.FEES_LAST); } return null; }
+}
+function communes_(w) {
+  const c = CacheService.getScriptCache(), k = 'communes-' + w, hit = c.get(k); if (hit) return JSON.parse(hit);
+  try {
+    const r = eco_('get/communes?wilaya_id=' + w); if (!r || r.code !== 200) throw Error('ecotrack communes ' + (r && r.code));
+    const out = list_(r.body).filter(x => x.nom && Number(x.wilaya_id) === w && (x.is_active == null || Number(x.is_active))).map(x => ({ n: String(x.nom), d: !!Number(x.has_stop_desk) }));
+    if (!out.length) return null; c.put(k, JSON.stringify(out), 21600); return out;
+  } catch (err) { log_('communes', err); return null; }
+}
+function communesAnswer_(w) {
+  w = Number(w); const f = Number.isInteger(w) && w >= 1 && w <= 69 && fees_(); if (!f || !f.some(x => x.id === w)) return { ok: false, error: 'none' };
+  const l = communes_(w); return l ? { ok: true, communes: l } : { ok: false, error: 'none' };
+}
+
+/* ───────── Telegram ───────── */
+
+function tg_(method, payload) {
+  const t = props_().TG_TOKEN; if (!t) return null;
+  const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + t + '/' + method, { method: 'post', contentType: 'application/json', payload: JSON.stringify(payload || {}), muteHttpExceptions: true });
+  try { return JSON.parse(r.getContentText()); } catch (err) { return { ok: false }; }
+}
+function notify_(id) {
+  const sh = sheet_(), r = findRow_(sh, 'Order ID', id), p = props_(); if (!r) return false;
+  const cell = sh.getRange(r, C.Telegram); if (!p.TG_TOKEN || !p.TG_CHAT) { cell.setValue('غير مضبوط'); return false; }
+  const v = sh.getRange(r, 1, 1, COLS.length).getValues()[0], g = n => v[C[n] - 1], da = n => typeof n === 'number' ? n + ' دج' : CONFIRM_LATER;
+  const lines = ['🐝 طلب جديد', g('Order ID'), '', 'الاسم: ' + g('Customer Name'), 'الهاتف: ' + g('Phone'), 'الولاية: ' + g('Wilaya'), 'البلدية: ' + g('Commune'), 'التوصيل: ' + g('Delivery Type')];
+  if (g('Address')) lines.push('العنوان: ' + g('Address'));
+  lines.push('', 'المنتج: ' + g('Product') + ' × ' + g('Quantity'), 'سعر المنتج: ' + da(g('Product Price')), 'التوصيل: ' + da(g('Shipping Price')), 'المجموع: ' + da(g('Total')));
+  if (g('Notes')) lines.push('', 'ملاحظات: ' + g('Notes')); if (g('Review')) lines.push('⚠️ ' + g('Review'));
+  let ok = false; try { const a = tg_('sendMessage', { chat_id: p.TG_CHAT, text: lines.join('\n') }); ok = !!(a && a.ok); } catch (err) { log_('telegram', Error('network')); }
+  cell.setValue(ok ? 'أُرسل' : 'فشل'); return ok;
+}
+
+/* ───────── the owner's menu ───────── */
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Bee Language')
+    .addItem('الإعدادات', 'openSettings').addItem('إرسال الطلبات المحددة إلى EcoTrack', 'sendSelected')
+    .addItem('إعادة إشعارات Telegram الفاشلة', 'retryTelegram').addToUi();
+}
+function sheet_() {
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID'), ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(TAB) || makeSheet_(ss);
+}
+function makeSheet_(ss) {
+  const sh = ss.insertSheet(TAB); sh.setRightToLeft(true); sh.setFrozenRows(1);
+  sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#141a3c').setFontColor('#ffffff');
+  sh.getRange(2, C.Status, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS, true).build());
+  sh.hideColumns(C['Wilaya Code'], COLS.length - C['Wilaya Code'] + 1);
+  return sh;
+}
+function openSettings() {
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', SpreadsheetApp.getActiveSpreadsheet().getId()); sheet_();
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(FORM_).setWidth(480).setHeight(640), 'إعدادات Bee Language');
+}
+/* the secrets themselves never go back to the screen, only whether they are set */
+function readSettings() { const p = props_(), o = {}; SETTINGS.forEach(k => { o[k] = p[k] || ''; }); SECRETS.forEach(k => { o[k] = !!p[k]; }); return o; }
+function saveSettings(o) {
+  const st = PropertiesService.getScriptProperties(), v = k => String(o[k] == null ? '' : o[k]).trim();
+  ['PRICE', 'OLD_PRICE', 'MAX_QTY'].forEach(k => { if (v(k) && !num_(v(k))) throw Error('أدخل رقماً صحيحاً: ' + k); });
+  if (v('PIXEL_ID') && !/^\d{5,20}$/.test(v('PIXEL_ID'))) throw Error('Pixel ID أرقام فقط');
+  let url = v('ECO_URL'); if (url) { const m = url.match(/^(?:https:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?:\/.*)?$/i); if (!m) throw Error('رابط EcoTrack غير صحيح'); url = 'https://' + m[1].toLowerCase(); }
+  /* a token is never sent to a new address by accident: a changed address asks for the token again */
+  if (url !== (st.getProperty('ECO_URL') || '') && !v('ECO_TOKEN')) st.deleteProperty('ECO_TOKEN');
+  SETTINGS.forEach(k => { const x = k === 'ECO_URL' ? url : v(k); x ? st.setProperty(k, x) : st.deleteProperty(k); });
+  SECRETS.forEach(k => { if (v(k)) st.setProperty(k, v(k)); });
+  st.deleteProperty('FEES_LAST'); CacheService.getScriptCache().remove('fees');
+  return readSettings();
+}
+function testEcotrack() {
+  const r = eco_('get/wilayas'); if (!r) return 'أدخل رابط EcoTrack والـ Token ثم احفظ.';
+  if (r.code === 401 || r.code === 403) return 'رفض EcoTrack الـ Token. تأكد منه.'; if (r.code !== 200) return 'رد EcoTrack برمز ' + r.code + '. تأكد من الرابط.';
+  CacheService.getScriptCache().remove('fees'); const f = fees_(); if (!f) return 'الـ Token صحيح، لكن قائمة الأسعار فارغة أو غير متاحة.';
+  const c = communes_(f[0].id) || [];
+  return 'متصل. الولايات المسعّرة: ' + f.length + '، منها للمكتب: ' + f.filter(x => x.desk != null).length + '. مثال: ' + f[0].name + '، بلديات ' + c.length + '، فيها مكتب ' + c.filter(x => x.d).length + '.';
+}
+/* the chat that last wrote to the bot */
+function findChat() {
+  const r = tg_('getUpdates', {}); if (!r) return { msg: 'أدخل Token البوت ثم احفظ.' }; if (!r.ok) return { msg: 'رفض Telegram الـ Token، أو أن البوت مربوط بخدمة أخرى (webhook).' };
+  const m = (r.result || []).map(u => u.message || u.channel_post || u.my_chat_member).filter(Boolean).pop();
+  return m ? { id: String(m.chat.id), msg: 'وُجدت المحادثة: ' + (m.chat.title || m.chat.first_name || m.chat.id) + '. اضغط حفظ.' } : { msg: 'أرسل أي رسالة إلى البوت من Telegram ثم أعد المحاولة.' };
+}
+function testTelegram() { const p = props_(); if (!p.TG_TOKEN || !p.TG_CHAT) return 'أدخل Token البوت والمحادثة ثم احفظ.'; const r = tg_('sendMessage', { chat_id: p.TG_CHAT, text: '🐝 تجربة: إشعارات طلبات Bee Language تعمل.' }); return r && r.ok ? 'وصلت الرسالة إلى Telegram.' : 'لم تُرسل: ' + ((r && r.description) || 'خطأ'); }
+
+function retryTelegram() {
+  let n = 0, ok = 0; rows_(sheet_()).forEach(r => { if (r[0] && r[C.Telegram - 1] !== 'أُرسل') { n++; if (notify_(r[0])) ok++; } });
+  SpreadsheetApp.getUi().alert(n ? 'أُرسل ' + ok + ' من ' + n : 'لا توجد إشعارات فاشلة.');
+}
+
+/* Shipments are created only here, by the owner, for rows marked "مؤكد" */
+function sendSelected() {
+  const ui = SpreadsheetApp.getUi(), sh = sheet_(), act = SpreadsheetApp.getActiveSheet(); if (act.getName() !== TAB) return ui.alert('افتح ورقة ' + TAB + ' وحدد الطلبات أولاً.');
+  if (!eco_('get/wilayas')) return ui.alert('اضبط EcoTrack من الإعدادات أولاً.');
+  const sel = act.getActiveRange(), ids = [], skip = [];
+  for (let r = Math.max(2, sel.getRow()); r < sel.getRow() + sel.getNumRows(); r++) {
+    const v = sh.getRange(r, 1, 1, COLS.length).getValues()[0]; if (!v[0]) continue;
+    if (v[C['Tracking Number'] - 1]) skip.push(v[0] + ': له رقم تتبع'); else if (v[C.Status - 1] !== 'مؤكد') skip.push(v[0] + ': حالته ليست «مؤكد»'); else if (!num_(v[C.Total - 1])) skip.push(v[0] + ': أكمل خانة Total'); else ids.push(v[0]);
+  }
+  if (!ids.length) return ui.alert('لا يوجد طلب جاهز للإرسال.\n' + skip.join('\n'));
+  if (ui.alert('إنشاء ' + ids.length + ' شحنة حقيقية في EcoTrack؟', ids.concat(skip.length ? ['', 'لن تُرسل:'].concat(skip) : []).join('\n'), ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  ui.alert(ids.map(id => id + ': ' + ship_(id)).join('\n'));
+}
+function ship_(id) {
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return 'مشغول، أعد المحاولة';
+  try {
+    const sh = sheet_(), r = findRow_(sh, 'Order ID', id); if (!r) return 'غير موجود';
+    const v = sh.getRange(r, 1, 1, COLS.length).getValues()[0], g = n => v[C[n] - 1], set = (n, x) => sh.getRange(r, C[n]).setValue(x);
+    if (g('Tracking Number') || g('Status') !== 'مؤكد' || !num_(g('Total'))) return 'لم يُرسل';
+    const desk = g('Delivery Type') === DESK;
+    /* marked before sending: if the answer is lost, nobody sends it twice without checking */
+    set('Status', 'تحقق يدوياً'); SpreadsheetApp.flush();
+    let a; try {
+      a = eco_('create/order', { method: 'post', payload: { reference: id, nom_client: String(g('Customer Name')), telephone: String(g('Phone')), adresse: String(g('Address') || g('Commune')), commune: String(g('Commune')), code_wilaya: String(g('Wilaya Code')),
+        montant: String(g('Total')), remarque: String(g('Notes')).slice(0, 255), produit: g('Product') + ' x' + g('Quantity'), type: '1', stop_desk: desk ? '1' : '0' } });
+    } catch (err) { return 'انقطع الاتصال. ابحث عن المرجع ' + id + ' في EcoTrack قبل أي إعادة'; }
+    const t = a.body && a.body.success !== false && a.body.tracking;
+    if (a.code >= 200 && a.code < 300 && t) { set('Tracking Number', text_(String(t))); set('Status', 'أُرسل للتوصيل'); return 'تم، ' + t; }
+    if ((a.code >= 400 && a.code < 500) || (a.body && a.body.success === false)) { set('Status', 'مؤكد'); return 'رفضه EcoTrack (' + a.code + '): ' + String((a.body && a.body.message) || '').slice(0, 200) + ' ' + Object.keys((a.body && a.body.errors) || {}).join('، '); }
+    return 'رد غير واضح (' + a.code + '). ابحث عن المرجع ' + id + ' في EcoTrack قبل أي إعادة';
+  } finally { lock.releaseLock(); }
+}
+
+/* ───────── small tools ───────── */
+
+function props_() { return PropertiesService.getScriptProperties().getProperties(); }
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+/* errors go to the script's log without customer data or keys (an address may carry the bot token) */
+function log_(where, err) { console.error(where + ': ' + String((err && err.message) || err).replace(/https?:\/\/\S+/g, '[url]').replace(/\d{6,}/g, '[n]').slice(0, 200)); }
+
+const FORM_ = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>
+body{font:15px/1.7 Tahoma,sans-serif;color:#141a3c;margin:4px 8px}fieldset{border:0;border-top:2px solid #f4ae1a;padding:8px 0 14px;margin:0}legend{font-weight:bold;padding-inline-end:10px}
+label{display:block;margin-top:8px}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:8px;border:1px solid #b9bfd6;border-radius:8px;font:inherit}button{font:inherit;padding:8px 16px;border:0;border-radius:8px;background:#141a3c;color:#fff;margin:8px 0 0 6px;cursor:pointer}button.s{background:#e5e8f6;color:#141a3c}#m{position:sticky;bottom:0;background:#fff6df;padding:8px;border-radius:8px;margin-top:10px;min-height:26px}small{color:#4b5275}</style>
+<fieldset><legend>السعر</legend><label>سعر المجموعة (دج)<input id="PRICE" inputmode="numeric"></label><label>السعر قبل التخفيض <small>(اختياري)</small><input id="OLD_PRICE" inputmode="numeric"></label><label>نص العرض <small>(اختياري)</small><input id="PROMO" maxlength="120"></label><label>أقصى كمية في الطلب<input id="MAX_QTY" inputmode="numeric" placeholder="20"></label><label><input id="COD" type="checkbox"> الدفع عند الاستلام متاح</label></fieldset>
+<fieldset><legend>Telegram</legend><label>Token البوت <small id="sTG_TOKEN"></small><input id="TG_TOKEN" type="password" autocomplete="off" dir="ltr"></label><label>رقم المحادثة<input id="TG_CHAT" dir="ltr"></label><button class="s" onclick="chat()">اكتشف المحادثة</button><button class="s" onclick="run('testTelegram')">جرّب الإرسال</button></fieldset>
+<fieldset><legend>EcoTrack</legend><label>رابط المنصة<input id="ECO_URL" dir="ltr" placeholder="https://company.ecotrack.dz"></label><label>API Token <small id="sECO_TOKEN"></small><input id="ECO_TOKEN" type="password" autocomplete="off" dir="ltr"></label><button class="s" onclick="run('testEcotrack')">جرّب الاتصال</button></fieldset>
+<fieldset><legend>Meta Pixel</legend><label>Pixel ID<input id="PIXEL_ID" dir="ltr" inputmode="numeric"></label></fieldset>
+<button onclick="save()">حفظ</button><div id="m" role="status"></div><script>
+const $=i=>document.getElementById(i),T=['PRICE','OLD_PRICE','PROMO','MAX_QTY','PIXEL_ID','ECO_URL','TG_CHAT'],S=['TG_TOKEN','ECO_TOKEN'],say=t=>{$('m').textContent=t},bad=e=>say(e.message);
+function fill(o){T.forEach(k=>$(k).value=o[k]);$('COD').checked=o.COD==='1';S.forEach(k=>{$(k).value='';$('s'+k).textContent=o[k]?'(محفوظ، اتركه فارغاً للإبقاء عليه)':'(غير محفوظ)'})}
+function save(){say('جاري الحفظ…');const o={COD:$('COD').checked?'1':''};T.concat(S).forEach(k=>o[k]=$(k).value);google.script.run.withFailureHandler(bad).withSuccessHandler(r=>{fill(r);say('حُفظت الإعدادات.')}).saveSettings(o)}
+function run(f){say('لحظة…');google.script.run.withFailureHandler(bad).withSuccessHandler(say)[f]()}
+function chat(){say('لحظة…');google.script.run.withFailureHandler(bad).withSuccessHandler(r=>{if(r.id)$('TG_CHAT').value=r.id;say(r.msg)}).findChat()}
+google.script.run.withFailureHandler(bad).withSuccessHandler(fill).readSettings();
+<\/script></html>`;

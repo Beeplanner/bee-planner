@@ -69,6 +69,8 @@ self.addEventListener('fetch', e => {
   const own = url.href.startsWith(self.registration.scope);
   const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (e.request.method !== 'GET' || !(own || font)) return;
+  // the order page is a separate page, not part of the app: it always comes from the network
+  if (own && /^order(\/|$)/.test(url.pathname.slice(new URL(self.registration.scope).pathname.length))) return;
   const page = e.request.mode === 'navigate', key = page ? full('./') : e.request;
   if (page) e.waitUntil(tell().catch(() => {}));
   e.respondWith((async () => {

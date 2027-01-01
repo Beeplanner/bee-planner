@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bee Language: بطاقات الإنجليزية والفرنسية للبكالوريا</title>
+<meta name="description" content="بطاقات تعليمية لمفردات الإنجليزية والفرنسية، مرتبة حسب الوحدات، مع الترجمة والرسم والجملة، وتطبيق يُفعَّل من بطاقة QR خاصة بك.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.facebook.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://www.facebook.com https://connect.facebook.net; form-action 'self' https://www.facebook.com; frame-src https://www.facebook.com; base-uri 'none'; object-src 'none'">
+<meta name="theme-color" content="#ffdc85">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bee Language: طوّر رصيدك اللغوي كلمة بعد كلمة">
+<meta property="og:description" content="بطاقات الإنجليزية والفرنسية للبكالوريا، مع تطبيق مرافق.">
+<meta property="og:url" content="https://beeplanner.github.io/bee-planner/order/">
+<meta property="og:image" content="https://beeplanner.github.io/bee-planner/order/og.jpg">
+<link rel="canonical" href="https://beeplanner.github.io/bee-planner/order/">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="preload" href="fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="art.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#value">انتقل إلى المحتوى</a>
+<svg hidden aria-hidden="true"><defs>
+<!-- the bee of the Bee Planner logo -->
+<symbol id="bee" viewBox="0 0 150 146"><g transform="translate(4 4)" stroke="currentColor" stroke-linecap="round" fill="none"><path d="M56 44C49 26 38 15 24 11" stroke-width="5.5"/><path d="M68 42C67 25 64 14 56 7" stroke-width="5"/><path d="M60 71C47 82 40 100 40 116C40 129 51 135 67 132C85 129 100 116 100 101C100 91 91 86 79 86C90 81 96 73 94 66C92 59 81 58 69 64" stroke-width="7.5" stroke-linejoin="round"/><path d="M41 122C31 130 22 133 13 134" stroke-width="5"/><g fill="currentColor" stroke="none"><circle cx="22" cy="10" r="6"/><circle cx="55" cy="6" r="5.5"/><path fill-rule="evenodd" d="M38 56C38 41 56 35 72 41C84 46 88 56 83 65C78 74 62 77 49 72C42 69 38 63 38 56ZM61.500 55a5.500 5.500 0 10-11 0 5.500 5.500 0 0011 0z"/><path d="M98 83C111 67 129 64 137 70C134 83 119 92 100 91Z"/><path d="M99 97C115 94 131 100 136 112C124 120 108 118 96 107Z"/></g></g></symbol>
+</defs></svg>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="Bee Language"><svg><use href="#bee"/></svg><bdi>Bee Language</bdi></a>
+  <nav aria-label="أقسام الصفحة"><a href="#value">لماذا الجملة؟</a><a href="#units">الوحدات</a><a href="#use">طريقة الاستعمال</a><a href="#app">التطبيق</a></nav>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap">
+    <div class="say1">
+      <h1>طوّر رصيدك اللغوي... <span>كلمة بعد كلمة!</span></h1>
+      <p><bdi>Bee Language</bdi>، وسيلتك الذكية لمراجعة مفردات الإنجليزية والفرنسية، وفهمها واستعمالها بثقة استعداداً للبكالوريا.</p>
+      <a class="btn" href="#value">اكتشف التجربة</a>
+    </div>
+    <div class="fan" id="fan" role="img" aria-label="تصوّر لبطاقات من وحدات إنجليزية وفرنسية"></div>
+  </div>
+</section>
+
+<section class="value" id="value">
+  <div class="wrap">
+    <div class="head">
+      <h2>الكلمة وحدها لا تكفي</h2>
+      <p>قد تحفظ ترجمة كلمة ثم تتوقف أمامها في نص البكالوريا، لأن معناها يتحدّد بما حولها. جرّب بنفسك.</p>
+    </div>
+    <div class="lab" id="lab">
+      <div class="picks" role="group" aria-label="اختر كلمة"></div>
+      <div class="stage">
+        <p class="sent" aria-live="polite"></p>
+        <p class="mean"></p>
+      </div>
+      <button class="btn ghost" type="button" id="flipctx">ضع الكلمة في جملة</button>
+    </div>
+    <div class="ladder">
+      <div class="lead">
+        <h3>من معرفة الكلمة إلى القدرة على استعمالها</h3>
+        <p>تعلّم الكلمة داخل جملة يمنحك فهماً أعمق لمعناها، ويريك كيف تُستعمل ومع أي كلمات تأتي، فتترابط المفردات وتصبح رصيداً تستعمله فعلاً.</p>
+      </div>
+      <ol>
+        <li><b>تقرأ الجملة</b><span>فتفهم الكلمة من سياقها.</span></li>
+        <li><b>تفهم المعنى</b><span>ولا تكتفي بحفظ مقابلها العربي.</span></li>
+        <li><b>تلاحظ الاستعمال</b><span>موقع الكلمة، وما يسبقها وما يليها.</span></li>
+        <li><b>تكرّر المراجعة</b><span>على فترات متباعدة، فتثبت في الذاكرة.</span></li>
+        <li><b>تستعملها</b><span>في فهم النص وفي التعبير الكتابي.</span></li>
+      </ol>
+    </div>
+    <p class="note">التعلم من السياق والمراجعة المتباعدة من الأساليب التي تدعمها أبحاث التعلم والذاكرة. والنتيجة تبقى مرتبطة بانتظامك في المراجعة.</p>
+  </div>
+</section>
+
+<section class="feats" id="features">
+  <div class="wrap">
+    <div class="head"><h2>كل ما تحتاجه الكلمة لتثبت</h2><p>صُمّمت كل بطاقة لتجمع المعنى والصورة والاستعمال في نظرة واحدة.</p></div>
+    <div class="bento">
+      <article class="b-lang"><div class="duo" aria-hidden="true"><bdi>English</bdi><bdi>Français</bdi></div><h3>لغتان في مجموعة واحدة</h3><p>بطاقات خاصة بالإنجليزية وأخرى بالفرنسية.</p></article>
+      <article class="b-prog"><div class="strip" id="strip" aria-hidden="true"></div><h3>وفق وحدات المنهاج، ولكل وحدة تصميمها</h3><p>كلمات مختارة ومنظمة حسب الوحدات الدراسية. تميّز الوحدة من لونها ورسومها قبل أن تقرأ اسمها.</p></article>
+      <article class="b-pic"><div class="sketch" id="sketch" aria-hidden="true"></div><h3>رسم يربط الكلمة بمعناها</h3><p>الصورة تمنح ذاكرتك طريقاً ثانياً إلى الكلمة.</p></article>
+      <article class="b-ar"><div class="tr" aria-hidden="true"><bdi lang="en">Universe</bdi><svg viewBox="0 0 60 24"><path d="M58 12H4M12 3L3 12l9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>الكون</b></div><h3>ترجمة عربية واضحة</h3><p>تتأكد من فهمك دون البحث في القاموس.</p></article>
+      <article class="b-sen"><p class="q" dir="ltr" lang="en" aria-hidden="true">The <mark>universe</mark> is expanding.</p><h3>جملة توضّح الاستعمال</h3><p>ترى الكلمة وهي تعمل داخل جملة قصيرة مفهومة.</p></article>
+      <article class="b-day"><div class="week" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><h3>دقائق كل يوم، أينما كنت</h3><p>مراجعة يومية ممتعة ومنظمة بدل الحفظ العشوائي: في البيت، أو في الحافلة، أو بين حصتين.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="units" id="units" aria-roledescription="معرض" aria-label="وحدات Bee Language">
+  <div class="worlds" id="worlds" aria-hidden="true"></div>
+  <div class="uhead wrap"><h2>لكل وحدة عالمها</h2><p>اسحب لتستكشف الوحدات التسع، واضغط على البطاقة لتقلبها.</p></div>
+  <div class="track" id="track" tabindex="0" aria-label="الوحدات، اسحب أو استعمل الأسهم"></div>
+  <div class="rail wrap">
+    <button type="button" id="prev" aria-label="الوحدة السابقة"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div class="pos"><p id="count" aria-live="polite"></p><div class="ticks" id="ticks"></div></div>
+    <button type="button" id="next" aria-label="الوحدة التالية"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  </div>
+  <p class="wrap fine">البطاقات هنا رسوم رقمية مبنية على الهوية البصرية الأصلية لكل وحدة، وليست صوراً فوتوغرافية للمنتج.</p>
+</section>
+
+<section class="use" id="use">
+  <div class="wrap">
+    <div class="head"><h2>خمس خطوات مع كل بطاقة</h2><p>حاول أولاً، ثم اكتشف. هذا الترتيب هو ما يجعل المراجعة نشطة.</p></div>
+    <div class="usegrid">
+      <div class="demo" id="demo" data-s="0"></div>
+      <ol class="steps" id="steps">
+        <li><button type="button"><b>اختر الوحدة</b><span>التي تريد مراجعتها اليوم.</span></button></li>
+        <li><button type="button"><b>اقرأ الكلمة</b><span>وحاول تذكّر معناها قبل أن تقلب البطاقة.</span></button></li>
+        <li><button type="button"><b>اكتشف الترجمة والرسم</b><span>وقارن بينهما وبين ما توقعته.</span></button></li>
+        <li><button type="button"><b>اقرأ الجملة</b><span>وافهم كيف تُستعمل الكلمة.</span></button></li>
+        <li><button type="button"><b>كرّر المراجعة</b><span>في أيام متباعدة حتى تثبت المفردات.</span></button></li>
+      </ol>
+    </div>
+    <p class="note">نموذج توضيحي لفكرة البطاقة. الكلمة والجملة من وحدة <bdi>Astronomy</bdi>.</p>
+  </div>
+</section>
+
+<section class="why" aria-label="للطالب وولي الأمر">
+  <div class="pupil"><div>
+    <p class="who">إلى الطالب</p>
+    <h2>لا تجعل المفردات عائقاً أمام هدفك</h2>
+    <p>كل كلمة جديدة تفتح لك باباً لفهم أفضل. ابدأ اليوم، ونظّم مراجعتك، واستثمر وقتك في رصيد لغوي يساعدك يوم الامتحان.</p>
+  </div></div>
+  <div class="parent"><div>
+    <p class="who">إلى ولي الأمر</p>
+    <h2>اجعل دعمك له يبدأ بخطوة عملية</h2>
+    <p>امنح ابنك أو ابنتك وسيلة منظمة وممتعة للمراجعة، تستغل الوقت في تعلّم مفيد، وتبني الرصيد اللغوي والثقة بالنفس.</p>
+  </div></div>
+</section>
+
+<section class="app" id="app">
+  <div class="wrap">
+    <div class="head"><h2>مع البطاقات، تطبيق بكود خاص بك</h2><p>في كل طلبية بطاقة خاصة عليها رمز <bdi>QR</bdi> فريد، يحمل كود التفعيل الخاص بك.</p></div>
+    <ol class="scenes">
+      <li><div class="pic" aria-hidden="true"><svg viewBox="0 0 320 240">
+        <g transform="rotate(-9 110 90)"><rect x="66" y="22" width="84" height="118" rx="12" fill="#3b2590"/><circle cx="108" cy="74" r="19" fill="#d06bb0"/><path d="M78 80q30 14 60-10" fill="none" stroke="#d9ceff" stroke-width="5" stroke-linecap="round"/></g>
+        <g transform="rotate(7 210 90)"><rect x="170" y="18" width="84" height="122" rx="12" fill="#86193d"/><path d="M196 52v56M198 54q16-8 30 0v28q-14-8-30 0z" fill="#ff7b8a" stroke="#ffd9a0" stroke-width="4" stroke-linejoin="round"/></g>
+        <rect x="118" y="10" width="86" height="130" rx="12" fill="#fff" stroke="#141a3c" stroke-width="3"/><g fill="#141a3c"><path d="M134 30h22v22h-22zM168 30h22v22h-22zM134 64h22v22h-22zM168 64h8v8h-8zM182 64h8v8h-8zM175 71h8v8h-8zM168 78h8v8h-8zM182 78h8v8h-8z"/></g><g fill="#fff"><path d="M140 36h10v10h-10zM174 36h10v10h-10zM140 70h10v10h-10z"/></g>
+        <path d="M40 112h240l-16 112a10 10 0 01-10 8H66a10 10 0 01-10-8z" fill="#f4ae1a"/><path d="M40 112h240l-4 26H44z" fill="#d8930a"/><use href="#bee" x="134" y="148" width="58" height="56" color="#141a3c"/></svg></div>
+        <h3>تستلم البطاقات</h3><p>ومعها بطاقة التفعيل الخاصة بطلبك. احتفظ بها، فالكود خاص بك وحدك.</p></li>
+      <li><div class="pic" aria-hidden="true"><svg viewBox="0 0 320 240">
+        <rect x="30" y="96" width="124" height="124" rx="14" fill="#fff" stroke="#141a3c" stroke-width="3"/><g fill="#141a3c"><path d="M48 114h34v34H48zM102 114h34v34h-34zM48 168h34v34H48zM102 168h11v11h-11zM125 168h11v11h-11zM113 179h12v12h-12zM102 191h11v11h-11zM125 191h11v11h-11z"/></g><g fill="#fff"><path d="M57 123h16v16H57zM111 123h16v16h-16zM57 177h16v16H57z"/></g>
+        <g transform="rotate(10 220 110)"><rect x="160" y="14" width="116" height="206" rx="20" fill="#141a3c"/><rect x="168" y="24" width="100" height="186" rx="13" fill="#26306e"/><path d="M184 92V78a8 8 0 018-8h14M230 70h14a8 8 0 018 8v14M252 134v14a8 8 0 01-8 8h-14M206 156h-14a8 8 0 01-8-8v-14" fill="none" stroke="#f4ae1a" stroke-width="5" stroke-linecap="round"/><path class="scan" d="M186 92h64" stroke="#ffdc85" stroke-width="4" stroke-linecap="round"/></g></svg></div>
+        <h3>تمسح الرمز</h3><p>بكاميرا الهاتف. يفتح التطبيق مباشرة، ويتعرّف على كودك دون أن تكتبه.</p></li>
+      <li><div class="pic" aria-hidden="true"><svg viewBox="0 0 320 240">
+        <rect x="102" y="10" width="124" height="222" rx="22" fill="#141a3c"/><rect x="110" y="20" width="108" height="202" rx="15" fill="#17225a"/><use href="#bee" x="136" y="40" width="56" height="55" color="#f4ae1a"/><path d="M146 126l13 13 24-27" fill="none" stroke="#7ff0b8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><rect x="124" y="166" width="80" height="30" rx="15" fill="#f4ae1a"/><path d="M164 173v13M157 181l7 7 7-7" fill="none" stroke="#141a3c" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>تثبّت التطبيق وتبدأ</h3><p>يعرض عليك التطبيق زر التثبيت بعد التفعيل، فيظهر على الشاشة الرئيسية لهاتفك.</p></li>
+    </ol>
+    <p class="note">على <bdi>iPhone</bdi> تضيف التطبيق بنفسك من زر المشاركة، والخطوات تظهر لك داخله. تحتاج إلى الإنترنت عند أول تفعيل.</p>
+  </div>
+</section>
+
+<section class="order" id="order">
+  <div class="wrap">
+    <div class="head"><h2>اطلب مجموعتك</h2><p id="ordersub">املأ الاستمارة، ثم راجع طلبك قبل الإرسال.</p></div>
+    <div class="ogrid">
+      <form id="form" novalidate autocomplete="on">
+        <fieldset><legend>معلوماتك</legend>
+          <div class="f"><label for="name">الاسم واللقب</label><input id="name" name="name" autocomplete="name" maxlength="80" required><p class="e"></p></div>
+          <div class="f"><label for="phone">رقم الهاتف</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="05 / 06 / 07" maxlength="20" required><p class="e"></p></div>
+        </fieldset>
+        <fieldset><legend>التوصيل</legend>
+          <div class="f"><label for="wilaya">الولاية</label><select id="wilaya" name="wilaya" required><option value="">اختر الولاية</option></select><p class="e"></p></div>
+          <div class="f types" role="radiogroup" aria-labelledby="tl"><p class="lb" id="tl">طريقة التوصيل</p>
+            <label><input type="radio" name="type" value="home" checked><span><b>إلى المنزل</b><small id="fhome"></small></span></label>
+            <label><input type="radio" name="type" value="desk"><span><b>إلى المكتب</b><small id="fdesk"></small></span></label><p class="e"></p></div>
+          <div class="f"><label for="commune">البلدية</label><select id="commune" name="commune" required disabled><option value="">اختر الولاية أولاً</option></select><p class="e"></p></div>
+          <div class="f" id="addrbox"><label for="address">العنوان التفصيلي</label><input id="address" name="address" autocomplete="street-address" maxlength="160" placeholder="الحي، الشارع، رقم المنزل"><p class="e"></p></div>
+        </fieldset>
+        <fieldset><legend>الطلب</legend>
+          <div class="f"><label for="qty">الكمية</label><div class="qty"><button type="button" id="less" aria-label="إنقاص الكمية">−</button><input id="qty" name="qty" type="text" inputmode="numeric" value="1" maxlength="2"><button type="button" id="more" aria-label="زيادة الكمية">+</button></div><p class="e"></p></div>
+          <div class="f"><label for="notes">ملاحظات <small>(اختياري)</small></label><textarea id="notes" name="notes" rows="2" maxlength="300"></textarea></div>
+        </fieldset>
+        <div class="hp" aria-hidden="true"><label>اترك هذا الحقل فارغاً<input name="website" id="website" tabindex="-1" autocomplete="off"></label></div>
+        <button class="btn wide" type="submit" id="review">راجع الطلب</button>
+        <p class="fine">نستعمل معلوماتك لتأكيد طلبك وتوصيله فقط، ونشاركها مع شركة التوصيل لهذا الغرض. لا تظهر لأي زائر آخر.</p>
+      </form>
+      <aside class="sum" aria-label="ملخص الطلب">
+        <div class="prod"><div class="mini" id="mini" aria-hidden="true"></div><div><h3><bdi>Bee Language</bdi></h3><p>بطاقات الإنجليزية والفرنسية مع بطاقة تفعيل التطبيق</p></div></div>
+        <p class="promo" id="promo" hidden></p>
+        <dl>
+          <div><dt>سعر المجموعة</dt><dd id="sprice"></dd></div>
+          <div><dt>الكمية</dt><dd id="sqty"></dd></div>
+          <div><dt>التوصيل</dt><dd id="sship"></dd></div>
+          <div class="tot"><dt>المجموع</dt><dd id="stotal"></dd></div>
+        </dl>
+        <p class="cod" id="cod" hidden>الدفع نقداً عند الاستلام.</p>
+      </aside>
+    </div>
+    <div class="done" id="done" tabindex="-1" hidden></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span class="brand"><svg aria-hidden="true"><use href="#bee"/></svg><bdi>Bee Language</bdi></span><p>من <bdi>Bee Planner</bdi>، لطلبة البكالوريا في الجزائر.</p><button type="button" id="privacy" hidden>إعدادات القياس الإعلاني</button></div></footer>
+
+<a class="btn float" id="float" href="#order">اطلب الآن</a>
+
+<dialog id="dlg" aria-labelledby="dlgt"><h2 id="dlgt">تأكد من طلبك</h2><dl id="dlgl"></dl><p class="msg" id="msg" role="alert"></p><div class="acts"><button class="btn" type="button" id="send">تأكيد الطلب</button><button class="btn ghost" type="button" id="edit">تعديل</button></div></dialog>
+
+<div class="consent" id="consent" role="region" aria-label="القياس الإعلاني" hidden><p>نودّ استعمال <bdi>Meta Pixel</bdi> لمعرفة أداء إعلاناتنا على <bdi>Facebook</bdi> و<bdi>Instagram</bdi>. طلبك يعمل في الحالتين.</p><div><button class="btn" type="button" id="yes">موافق</button><button class="btn ghost" type="button" id="no">لا، شكراً</button></div></div>
+
+<script src="config.js"></script>
+<script src="art.js"></script>
+<script src="units.js"></script>
+<script src="page.js"></script>
+<script src="pixel.js"></script>
+<script src="order.js"></script>
+</body>
+</html>
