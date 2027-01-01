@@ -12,7 +12,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;background:#0a0d2c}
 body{position:relative;color:#fff;font:400 1.0625rem/1.75 Plex,"Segoe UI",Tahoma,sans-serif;text-align:center;overflow-x:clip;-webkit-tap-highlight-color:transparent;
  background:linear-gradient(#0a0d2c,#1c1a5c 18%,#37267f 38%,#5b2f8c 56%,#8a3d86 70%,#b04a72 80%,#f08a5d 91%,#ffc566)}
 h1,h2,h3,.btn,.brand,legend,b,.days button,figcaption{font-family:Alexandria,Plex,Tahoma,sans-serif}
-h1{font-size:clamp(2.2rem,1.3rem + 4.2vw,4.4rem);line-height:1.35;font-weight:800;text-wrap:balance}h1 span{display:block;color:var(--honey)}
+h1{font-size:clamp(2.2rem,1.3rem + 4.2vw,4.4rem);line-height:1.35;font-weight:800;text-wrap:balance}
 h2{font-size:clamp(1.6rem,1.2rem + 1.7vw,2.6rem);line-height:1.45;font-weight:800;text-wrap:balance;padding-inline:20px}
 h3{font-size:1.3rem;line-height:1.5;font-weight:700}p{text-wrap:balance}ol,ul{list-style:none;padding:0}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--honey);outline-offset:3px}[hidden]{display:none!important}
@@ -28,6 +28,18 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}:f
 
 /* hero */
 .hero{padding:clamp(14px,3vh,36px) 20px 0;overflow:clip}.hero p{font-size:clamp(1.0625rem,1rem + .4vw,1.3rem);margin:10px auto 20px;max-width:34rem;color:#dfe0ff}
+/* the languages jump out of the pocket, one after the other */
+.pk{display:flex;justify-content:center;align-items:flex-end;gap:.24em;font-size:clamp(1.6rem,9vw,5.2rem);line-height:1.5;font-weight:800;white-space:nowrap;padding-top:.8em}.pk>*{flex:none}
+.pk .w{animation:drop .8s var(--ez2) backwards}.pk .w+.w{animation-delay:.14s}@keyframes drop{from{opacity:0;transform:translateY(-.7em) rotate(-7deg)}}
+.pocket{position:relative;display:inline-block;isolation:isolate;animation:drop .8s .28s var(--ez2) backwards}
+.pocket em{position:relative;z-index:2;display:block;font-style:normal;line-height:1.3;color:#2a1a00;padding:.06em .36em .24em;border-radius:.16em .16em .48em .48em;background:linear-gradient(160deg,#ffe07a,#ffb62e);box-shadow:0 .2em .5em -.2em #ffb62e99;transform-origin:50% 100%;animation:squash 3.6s 1.2s var(--sway) infinite}
+.pocket em::after{content:"";position:absolute;inset:.07em;border:2px dashed #8a5200a6;border-radius:.11em .11em .42em .42em;pointer-events:none}
+.pocket i{position:absolute;z-index:1;top:-.12em;font:700 .36em/1.5 Alexandria,sans-serif;padding:.05em .6em .3em;border-radius:.5em;color:#fff;animation:jump 3.6s 1.2s var(--sway) infinite backwards}
+.pocket i:first-child{left:6%;background:#5b45d6;--r:-12deg}.pocket i:nth-child(2){right:6%;background:#c43d6b;--r:11deg;animation-delay:1.45s}
+@keyframes jump{0%,8%{transform:translateY(1.3em)}24%{transform:translateY(-1.85em) rotate(var(--r))}34%{transform:translateY(-1.35em) rotate(calc(var(--r)*.6))}44%,78%{transform:translateY(-1.55em) rotate(var(--r))}94%,to{transform:translateY(1.3em)}}
+@keyframes squash{0%,to{transform:none}7%{transform:scale(1.05,.9)}18%{transform:scale(.97,1.06)}30%{transform:none}}
+.bang{color:var(--honey);transform-origin:50% 85%;animation:bang 1.3s .9s var(--sway) infinite}
+h1 small{display:block;font-size:clamp(1.3rem,5.4vw,2.4rem);font-weight:700;line-height:1.6;margin-top:.3em}h1 small span{color:var(--honey);white-space:nowrap}
 .climb{position:relative;width:min(900px,100%);height:clamp(300px,34vw,390px);margin:6px auto 0;direction:ltr}
 .climb::after{content:"";position:absolute;left:calc(clamp(74px,15vw,138px)/2);top:calc(72px + clamp(74px,15vw,138px)*.56);width:clamp(230px,44vw,420px);translate:-50% -50%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ffb62e8c,#ff7f5c3d 42%,transparent 68%);z-index:0;animation:glow 6s var(--sway) infinite alternate}@keyframes glow{from{opacity:.55;transform:scale(.9)}}
 .hex{position:absolute;z-index:1;width:var(--h);height:calc(var(--h)*1.12);right:calc(var(--i)*(100% - var(--h))/4);bottom:calc(12px + var(--i)*(100% - var(--h)*1.12 - 84px)/4);--h:clamp(74px,15vw,138px);display:grid;place-items:center;font:700 clamp(.95rem,2.1vw,1.3rem) Alexandria,sans-serif;animation:step 7.5s calc(var(--i)*1.1s + .5s) var(--ez2) infinite both}
@@ -115,5 +127,5 @@ footer{color:#2a1a33;padding-block:8px 96px}footer .wrap{display:flex;flex-wrap:
 
 /* entrances: only when scripts run */
 .js .rv{opacity:0;transform:translateY(30px) scale(.97)}.js .rv.in{opacity:1;transform:none;transition:opacity .7s var(--rd,0s) var(--ez),transform .9s var(--rd,0s) var(--ez2)}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.js .rv{opacity:1;transform:none}.slide{transform:none!important}.shoot,.wave,.leaf{display:none}.wav i{transform:scaleY(var(--s))}.swap>:last-child{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.js .rv{opacity:1;transform:none}.slide{transform:none!important}.shoot,.wave,.leaf{display:none}.wav i{transform:scaleY(var(--s))}.swap>:last-child{display:none}.pocket i{transform:translateY(-1.55em) rotate(var(--r))}}
 @media(max-width:560px){.jar{width:80px}.week{gap:12px;padding-inline:12px}.days{gap:2px;flex-wrap:nowrap}.days button{width:34px;height:44px;font-size:.9375rem}}
