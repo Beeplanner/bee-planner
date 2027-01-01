@@ -30,16 +30,15 @@ function totals() {
   const p = (cfg && cfg.price) || window.BEE_ORDER.price, s = fee();
   return { price: p || null, shipping: s, total: p && s != null ? p + s : null };
 }
-const later = 'يُؤكَّد هاتفياً';
 function sum() {
   const t = totals(), w = $('wilaya').value;
   $('sprice').innerHTML = t.price ? (cfg && cfg.oldPrice > t.price ? `<s>${money(cfg.oldPrice)}</s>` : '') + money(t.price) : state === 'loading' ? '…' : 'يُعلن قريباً';
   $('tprice').textContent = t.price ? money(t.price) : '—'; $('total').hidden = !w;
-  $('sship').textContent = !w ? 'اختر الولاية' : t.shipping != null ? (t.shipping ? money(t.shipping) : 'مجاني') : later;
+  $('sship').textContent = !w ? 'اختر الولاية' : t.shipping != null ? (t.shipping ? money(t.shipping) : 'مجاني') : ''; $('sship').parentNode.hidden = t.shipping == null; /* unknown fee: no row */
   const was = $('stotal').textContent;
   $('stotal').textContent = t.total != null ? money(t.total) : t.price && w ? `${money(t.price)} + التوصيل` : '—';
   if (w && was !== $('stotal').textContent) { const b = $('total'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
-  for (const k of ['home', 'desk']) { const f = fee(k), r = form.querySelector(`[value=${k}]`); $('f' + k).textContent = !w ? '' : f != null ? (f ? money(f) : 'مجاني') : fees ? 'غير متاح لهذه الولاية' : later; r.disabled = !!(w && fees && f == null); }
+  for (const k of ['home', 'desk']) { const f = fee(k), r = form.querySelector(`[value=${k}]`); $('f' + k).textContent = !w ? '' : f != null ? (f ? money(f) : 'مجاني') : fees ? 'غير متاح لهذه الولاية' : ''; r.disabled = !!(w && fees && f == null); }
 }
 function fixType() { if (form.querySelector('[name=type]:checked').disabled) { const o = form.querySelector('[name=type]:not(:disabled)'); if (o) { o.checked = true; return true; } } return false; }
 
@@ -90,7 +89,7 @@ function rows() {
   const t = totals(), lb = s => s.options[s.selectedIndex].textContent;
   const r = [['الاسم', form.name.value.trim()], ['الهاتف', phone($('phone').value)], ['الولاية', lb($('wilaya'))], [type() === 'desk' ? 'بلدية المكتب' : 'البلدية', lb($('commune'))], ['التوصيل', type() === 'desk' ? 'إلى المكتب' : 'إلى المنزل']];
   if (type() === 'home' && $('address').value.trim()) r.push(['العنوان', $('address').value.trim()]);
-  r.push(['السعر', t.price ? money(t.price) : 'يُعلن قريباً'], ['مصاريف التوصيل', t.shipping != null ? (t.shipping ? money(t.shipping) : 'مجاني') : later], ['المجموع', t.total != null ? money(t.total) : t.price ? `${money(t.price)} + التوصيل` : '—']);
+  r.push(['السعر', t.price ? money(t.price) : 'يُعلن قريباً'], ...(t.shipping != null ? [['مصاريف التوصيل', t.shipping ? money(t.shipping) : 'مجاني']] : []), ['المجموع', t.total != null ? money(t.total) : t.price ? `${money(t.price)} + التوصيل` : '—']);
   $('dlgl').replaceChildren(...r.map(([a, b], i) => { const d = document.createElement('div'), x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; if (a === 'الهاتف') y.dir = 'ltr'; if (i === r.length - 1) d.className = 'tot'; d.append(x, y); return d; }));
 }
 form.onsubmit = e => {
