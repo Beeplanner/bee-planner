@@ -539,9 +539,17 @@ const run=()=>{if(loaded)return;loaded=true;const s=document.createElement('scri
 const m=document.getElementById('m');
 function front(){document.body.classList.add('home');m.innerHTML='<div class="logo"><img src="icons/logo.png" alt="Bee Planner" width="520" height="358" style="height:auto"></div><div class="bac">BAC 2027</div><h1>مرحبا بيك في درب التفوق</h1><p>الإنجليزية والفرنسية للبكالوريا</p>'}
 function ask(msg){front();m.append(FX.gate(()=>{run();subject()}));if(msg){const e=m.querySelector('.err');e.textContent=msg;e.classList.add('show')}}
+/* personal link or QR: …/#CODE fills the code in and opens the lessons by itself (the part after # is never sent to the server) */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const fromLink=()=>{const c=(location.hash.slice(1)||new URLSearchParams(location.search).get('c')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return c.length===16?c:''};
+me.link=fromLink();
+/* iPhone: an app added to the home screen starts empty, so it must open with the same personal link; elsewhere the address is cleaned */
+if(me.link){if(IOS){const x=document.querySelector('link[rel=manifest]');if(x)x.remove()}else try{history.replaceState(null,'',location.pathname)}catch(e){}}
+addEventListener('hashchange',()=>{if(!me.on&&fromLink())location.reload()});
+const auto=()=>{if(!me.link)return;const i=m.querySelector('#code'),g=m.querySelector('.gate .go');i.value=me.link;i.dispatchEvent(new Event('input',{bubbles:true}));i.value=me.link;setTimeout(()=>g.click(),500)};
 const old=saved();
-if(!old)ask();
-else{front();me.open(old).then(r=>{if(r==='ok')return run();store(null);ask('هذا الكود ما عادش يخدم، تواصل مع البائع')}).catch(()=>{ask('ما قدرناش نحمّلو المحتوى، تأكد من الإنترنت وعاود');m.querySelector('#code').value=old})}
+if(!old){ask();auto()}
+else{front();me.open(old).then(r=>{if(r==='ok')return run();store(null);if(me.link&&me.link!==old){ask();return auto()}ask('هذا الكود ما عادش يخدم، تواصل مع البائع')}).catch(()=>{ask('ما قدرناش نحمّلو المحتوى، تأكد من الإنترنت وعاود');m.querySelector('#code').value=old})}
 return me})();
 </script><style>#install{position:fixed;z-index:7;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 0;white-space:nowrap;border-radius:99px;padding:10px 22px;font-weight:800;animation:soft .6s cubic-bezier(.22,1,.36,1)}body:not(.home) #install{display:none}#update{position:fixed;z-index:8;left:50%;top:calc(12px + env(safe-area-inset-top,0px));translate:-50% 0;white-space:nowrap;border-radius:99px;padding:10px 22px;font-weight:800;animation:soft .6s cubic-bezier(.22,1,.36,1)}@media(display-mode:standalone){#install{display:none}}
 body.home.can-install main{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
@@ -559,7 +567,7 @@ body.home.can-install main{padding-bottom:calc(92px + env(safe-area-inset-bottom
 <script>
 /* Installable app: offline copy, and a button shown only when the browser can install */
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
- const V='content-f90c081dd711.bin',sw=navigator.serviceWorker,b=document.getElementById('update');
+ const V='content-7b8b689fe51e.bin',sw=navigator.serviceWorker,b=document.getElementById('update');
  sw.register('sw.js').then(()=>sw.ready).then(r=>{const check=()=>{if(document.hidden)return;r.update().catch(()=>{});if(r.active)r.active.postMessage(BEE.on?'unlocked':'check')};
   check();document.addEventListener('visibilitychange',check);addEventListener('online',check);document.addEventListener('bee-on',()=>setTimeout(check,1500))}).catch(()=>{});
  /* a new version is saved: on the first screen reopen at once, during work offer a button */
@@ -575,18 +583,20 @@ if(location.protocol.startsWith('http')&&!navigator.standalone&&!matchMedia('(di
  const show=v=>{b.hidden=!v;document.body.classList.toggle('can-install',v)};show(true);
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;show(true)});
  addEventListener('appinstalled',()=>{ask=null;how.hidden=true;show(false)});
- const steps=ios?[...(inside?['اضغط على القائمة (•••) واختر «فتح في المتصفح»']:[]),'اضغط على زر المشاركة (مربع فيه سهم للفوق)','اختر «إضافة إلى الشاشة الرئيسية»<br><bdi>Sur l’écran d’accueil</bdi>','اضغط «إضافة»، وافتح التطبيق من الشاشة وأدخل الكود']
+ const steps=ios?[...(inside?['اضغط على القائمة (•••) واختر «فتح في المتصفح»']:[]),'اضغط على زر المشاركة (مربع فيه سهم للفوق)','اختر «إضافة إلى الشاشة الرئيسية»<br><bdi>Sur l’écran d’accueil</bdi>',BEE.link?'اضغط «إضافة»، وافتح التطبيق من الشاشة. إذا طلب الكود، راه مكتوب في البطاقة':'اضغط «إضافة»، وافتح التطبيق من الشاشة وأدخل الكود']
   :droid&&inside?['اضغط على الزر لتحت باش تفتح الصفحة في Chrome','اضغط «تثبيت التطبيق» من جديد']
   :droid?['افتح قائمة المتصفح (⋮)','اختر «تثبيت التطبيق» ولا «إضافة إلى الشاشة الرئيسية»','إذا ما لقيتهاش، شوف الشاشة الرئيسية: يمكن راه مثبّت من قبل']
   :['افتح الصفحة في Chrome ولا Edge','اضغط على علامة التثبيت في شريط العنوان','إذا ما لقيتهاش، يمكن التطبيق راه مثبّت من قبل'];
  const stuck=['افتح Play Store وشوف إذا كاين تحميل عالق، كمّلو ولا ألغيه','تأكد بلي كاين مكان فارغ في الهاتف، ونحّي VPN','أعد تشغيل الهاتف وعاود التثبيت','حل سريع: قائمة Chrome (⋮) ← «إضافة إلى الشاشة الرئيسية» ← <b>«إنشاء اختصار»</b>'];
  const close=()=>{how.hidden=true;b.focus()};
  how.onclick=e=>{if(e.target===how)close()};addEventListener('keydown',e=>{if(e.key==='Escape'&&!how.hidden)close()});
+ /* came with a personal link: the next step is installing, so offer it */
+ if(BEE.link)document.addEventListener('bee-on',()=>{const c=navigator.serviceWorker.controller;if(c)c.postMessage('installing');setTimeout(()=>{if(b.hidden)return;if(inside||ios)return b.onclick();panel(['التطبيق تفعّل على هاتفك','اضغط على الزر باش تثبّتو في الشاشة الرئيسية'],'✅ مبروك، كلش واجد');const g=how.querySelector('button');g.textContent='📲 تثبيت التطبيق';g.className='go';g.onclick=()=>{how.hidden=true;b.onclick()}},2600)},{once:true});
  b.onclick=()=>{if(ask){const p=ask;ask=null;const c=navigator.serviceWorker.controller;if(c)c.postMessage('installing');
    p.prompt();return p.userChoice&&p.userChoice.then(x=>{if(x.outcome!=='accepted')return;panel(['خلي الصفحة مفتوحة والإنترنت شاعلة','استنى حتى تبان علامة Bee Planner في الشاشة الرئيسية'],'⏳ التثبيت راه يمشي')})}
   panel(steps)};
  const panel=(steps,title='📲 تثبيت التطبيق')=>{
-  how.firstElementChild.innerHTML='<h3>'+title+'</h3><ol>'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+(droid&&!inside?'<details><summary>بقى «installing» وما كملش؟</summary><ol>'+stuck.map(x=>'<li>'+x+'</li>').join('')+'</ol></details>':'')+(droid&&inside?'<a class="go" href="intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>':'')+'<button type="button">فهمت</button>';
+  how.firstElementChild.innerHTML='<h3>'+title+'</h3><ol>'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+(droid&&!inside?'<details><summary>بقى «installing» وما كملش؟</summary><ol>'+stuck.map(x=>'<li>'+x+'</li>').join('')+'</ol></details>':'')+(droid&&inside?'<a class="go" href="intent://'+location.host+location.pathname+(BEE.link?'?c='+BEE.link:'')+'#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>':'')+'<button type="button">فهمت</button>';
   how.querySelector('button').onclick=close;how.hidden=false;how.querySelector('button').focus()}}
 </script>
 </body></html>

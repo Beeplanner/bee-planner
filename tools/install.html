@@ -30,17 +30,19 @@ if(location.protocol.startsWith('http')&&!navigator.standalone&&!matchMedia('(di
  const show=v=>{b.hidden=!v;document.body.classList.toggle('can-install',v)};show(true);
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;show(true)});
  addEventListener('appinstalled',()=>{ask=null;how.hidden=true;show(false)});
- const steps=ios?[...(inside?['اضغط على القائمة (•••) واختر «فتح في المتصفح»']:[]),'اضغط على زر المشاركة (مربع فيه سهم للفوق)','اختر «إضافة إلى الشاشة الرئيسية»<br><bdi>Sur l’écran d’accueil</bdi>','اضغط «إضافة»، وافتح التطبيق من الشاشة وأدخل الكود']
+ const steps=ios?[...(inside?['اضغط على القائمة (•••) واختر «فتح في المتصفح»']:[]),'اضغط على زر المشاركة (مربع فيه سهم للفوق)','اختر «إضافة إلى الشاشة الرئيسية»<br><bdi>Sur l’écran d’accueil</bdi>',BEE.link?'اضغط «إضافة»، وافتح التطبيق من الشاشة. إذا طلب الكود، راه مكتوب في البطاقة':'اضغط «إضافة»، وافتح التطبيق من الشاشة وأدخل الكود']
   :droid&&inside?['اضغط على الزر لتحت باش تفتح الصفحة في Chrome','اضغط «تثبيت التطبيق» من جديد']
   :droid?['افتح قائمة المتصفح (⋮)','اختر «تثبيت التطبيق» ولا «إضافة إلى الشاشة الرئيسية»','إذا ما لقيتهاش، شوف الشاشة الرئيسية: يمكن راه مثبّت من قبل']
   :['افتح الصفحة في Chrome ولا Edge','اضغط على علامة التثبيت في شريط العنوان','إذا ما لقيتهاش، يمكن التطبيق راه مثبّت من قبل'];
  const stuck=['افتح Play Store وشوف إذا كاين تحميل عالق، كمّلو ولا ألغيه','تأكد بلي كاين مكان فارغ في الهاتف، ونحّي VPN','أعد تشغيل الهاتف وعاود التثبيت','حل سريع: قائمة Chrome (⋮) ← «إضافة إلى الشاشة الرئيسية» ← <b>«إنشاء اختصار»</b>'];
  const close=()=>{how.hidden=true;b.focus()};
  how.onclick=e=>{if(e.target===how)close()};addEventListener('keydown',e=>{if(e.key==='Escape'&&!how.hidden)close()});
+ /* came with a personal link: the next step is installing, so offer it */
+ if(BEE.link)document.addEventListener('bee-on',()=>{const c=navigator.serviceWorker.controller;if(c)c.postMessage('installing');setTimeout(()=>{if(b.hidden)return;if(inside||ios)return b.onclick();panel(['التطبيق تفعّل على هاتفك','اضغط على الزر باش تثبّتو في الشاشة الرئيسية'],'✅ مبروك، كلش واجد');const g=how.querySelector('button');g.textContent='📲 تثبيت التطبيق';g.className='go';g.onclick=()=>{how.hidden=true;b.onclick()}},2600)},{once:true});
  b.onclick=()=>{if(ask){const p=ask;ask=null;const c=navigator.serviceWorker.controller;if(c)c.postMessage('installing');
    p.prompt();return p.userChoice&&p.userChoice.then(x=>{if(x.outcome!=='accepted')return;panel(['خلي الصفحة مفتوحة والإنترنت شاعلة','استنى حتى تبان علامة Bee Planner في الشاشة الرئيسية'],'⏳ التثبيت راه يمشي')})}
   panel(steps)};
  const panel=(steps,title='📲 تثبيت التطبيق')=>{
-  how.firstElementChild.innerHTML='<h3>'+title+'</h3><ol>'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+(droid&&!inside?'<details><summary>بقى «installing» وما كملش؟</summary><ol>'+stuck.map(x=>'<li>'+x+'</li>').join('')+'</ol></details>':'')+(droid&&inside?'<a class="go" href="intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>':'')+'<button type="button">فهمت</button>';
+  how.firstElementChild.innerHTML='<h3>'+title+'</h3><ol>'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+(droid&&!inside?'<details><summary>بقى «installing» وما كملش؟</summary><ol>'+stuck.map(x=>'<li>'+x+'</li>').join('')+'</ol></details>':'')+(droid&&inside?'<a class="go" href="intent://'+location.host+location.pathname+(BEE.link?'?c='+BEE.link:'')+'#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>':'')+'<button type="button">فهمت</button>';
   how.querySelector('button').onclick=close;how.hidden=false;how.querySelector('button').focus()}}
 </script>

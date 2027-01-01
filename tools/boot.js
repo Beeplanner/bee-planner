@@ -20,7 +20,15 @@ const run=()=>{if(loaded)return;loaded=true;const s=document.createElement('scri
 const m=document.getElementById('m');
 function front(){document.body.classList.add('home');m.innerHTML='<div class="logo"><img src="icons/logo.png" alt="Bee Planner" width="520" height="358" style="height:auto"></div><div class="bac">BAC 2027</div><h1>مرحبا بيك في درب التفوق</h1><p>الإنجليزية والفرنسية للبكالوريا</p>'}
 function ask(msg){front();m.append(FX.gate(()=>{run();subject()}));if(msg){const e=m.querySelector('.err');e.textContent=msg;e.classList.add('show')}}
+/* personal link or QR: …/#CODE fills the code in and opens the lessons by itself (the part after # is never sent to the server) */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const fromLink=()=>{const c=(location.hash.slice(1)||new URLSearchParams(location.search).get('c')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return c.length===16?c:''};
+me.link=fromLink();
+/* iPhone: an app added to the home screen starts empty, so it must open with the same personal link; elsewhere the address is cleaned */
+if(me.link){if(IOS){const x=document.querySelector('link[rel=manifest]');if(x)x.remove()}else try{history.replaceState(null,'',location.pathname)}catch(e){}}
+addEventListener('hashchange',()=>{if(!me.on&&fromLink())location.reload()});
+const auto=()=>{if(!me.link)return;const i=m.querySelector('#code'),g=m.querySelector('.gate .go');i.value=me.link;i.dispatchEvent(new Event('input',{bubbles:true}));i.value=me.link;setTimeout(()=>g.click(),500)};
 const old=saved();
-if(!old)ask();
-else{front();me.open(old).then(r=>{if(r==='ok')return run();store(null);ask('هذا الكود ما عادش يخدم، تواصل مع البائع')}).catch(()=>{ask('ما قدرناش نحمّلو المحتوى، تأكد من الإنترنت وعاود');m.querySelector('#code').value=old})}
+if(!old){ask();auto()}
+else{front();me.open(old).then(r=>{if(r==='ok')return run();store(null);if(me.link&&me.link!==old){ask();return auto()}ask('هذا الكود ما عادش يخدم، تواصل مع البائع')}).catch(()=>{ask('ما قدرناش نحمّلو المحتوى، تأكد من الإنترنت وعاود');m.querySelector('#code').value=old})}
 return me})();
