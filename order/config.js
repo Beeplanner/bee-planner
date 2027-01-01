@@ -3,5 +3,6 @@
    endpoint: the Apps Script web app address, https://script.google.com/macros/s/…/exec (not a secret).
    While it is empty the page shows everything but does not accept orders. */
 window.BEE_ORDER = {
-  endpoint: ''
+  endpoint: '',
+  price: 2100 /* shown until the sheet answers; the sheet's price always wins */
 };

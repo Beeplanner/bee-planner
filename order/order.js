@@ -3,7 +3,7 @@
 (() => {
 const $ = i => document.getElementById(i), API = window.BEE_ORDER.endpoint, form = $('form');
 /* a no-break space keeps the digits in one left-to-right number inside Arabic text */
-const money = n => `${String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0')}\u00a0دج`;
+const money = n => `${String(Math.round(n)).replace(n >= 1e4 ? /\B(?=(\d{3})+$)/g : /$^/, '\u00a0')}\u00a0دج`;
 const store = { get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
 let cfg = null, dz = [], fees = null, state = API ? 'loading' : 'closed', list = [];
 
@@ -27,15 +27,18 @@ const from = store.get('bee-src') || (() => {
 const type = () => form.type.value;
 const fee = (t = type()) => { const f = fees && fees.find(x => x.id === +$('wilaya').value); return f ? f[t] : null; };
 function totals() {
-  const p = cfg && cfg.price, s = fee();
+  const p = (cfg && cfg.price) || window.BEE_ORDER.price, s = fee();
   return { price: p || null, shipping: s, total: p && s != null ? p + s : null };
 }
 const later = 'يُؤكَّد هاتفياً';
 function sum() {
   const t = totals(), w = $('wilaya').value;
-  $('sprice').innerHTML = t.price ? (cfg.oldPrice > t.price ? `<s>${money(cfg.oldPrice)}</s>` : '') + money(t.price) : state === 'loading' ? '…' : 'يُعلن قريباً';
+  $('sprice').innerHTML = t.price ? (cfg && cfg.oldPrice > t.price ? `<s>${money(cfg.oldPrice)}</s>` : '') + money(t.price) : state === 'loading' ? '…' : 'يُعلن قريباً';
+  $('tprice').textContent = t.price ? money(t.price) : '—'; $('total').hidden = !w;
   $('sship').textContent = !w ? 'اختر الولاية' : t.shipping != null ? (t.shipping ? money(t.shipping) : 'مجاني') : later;
+  const was = $('stotal').textContent;
   $('stotal').textContent = t.total != null ? money(t.total) : t.price && w ? `${money(t.price)} + التوصيل` : '—';
+  if (w && was !== $('stotal').textContent) { const b = $('total'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
   for (const k of ['home', 'desk']) { const f = fee(k), r = form.querySelector(`[value=${k}]`); $('f' + k).textContent = !w ? '' : f != null ? (f ? money(f) : 'مجاني') : fees ? 'غير متاح لهذه الولاية' : later; r.disabled = !!(w && fees && f == null); }
 }
 function fixType() { if (form.querySelector('[name=type]:checked').disabled) { const o = form.querySelector('[name=type]:not(:disabled)'); if (o) { o.checked = true; return true; } } return false; }
@@ -123,10 +126,10 @@ send.onclick = async () => {
   msg.textContent = r.error === 'rate' ? 'وصلتنا عدة طلبات من هذا الرقم خلال دقائق. انتظر قليلاً ثم أعد المحاولة.' : r.error === 'closed' ? 'استقبال الطلبات متوقف حالياً، ولم يُسجَّل طلبك.' : 'لم يُسجَّل طلبك بسبب خلل مؤقت. أعد المحاولة بعد لحظات.';
 };
 function done(r, o) {
-  const d = $('done'); document.querySelector('.ogrid').hidden = true; d.hidden = false;
+  const d = $('done'); document.querySelector('.ogrid').hidden = $('pricebox').hidden = true; d.hidden = false;
   d.innerHTML = '<svg viewBox="0 0 88 88" aria-hidden="true"><path d="M44 3l36 20.5v41L44 85 8 64.5v-41z" fill="#f4ae1a"/><path d="M29 45l11 11 21-24" fill="none" stroke="#141a3c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>سُجّل طلبك</h2><p class="id"></p><p class="t"></p><button class="btn" type="button">تسجيل طلب آخر</button>';
   d.querySelector('.id').textContent = r.orderId; d.querySelector('.t').textContent = `احتفظ برقم الطلب. سنتصل بك على ${o.phone} لتأكيده قبل الشحن.`;
-  d.querySelector('button').onclick = () => { d.hidden = true; document.querySelector('.ogrid').hidden = false; form.reset(); mem = null; store.set('bee-req', null); communes(); show(); sum(); };
+  d.querySelector('button').onclick = () => { d.hidden = true; document.querySelector('.ogrid').hidden = $('pricebox').hidden = false; form.reset(); mem = null; store.set('bee-req', null); communes(); show(); sum(); };
   $('ordersub').hidden = true; d.focus(); d.scrollIntoView({ block: 'center' });
 }
 

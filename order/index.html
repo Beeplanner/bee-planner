@@ -73,7 +73,8 @@
 
 <section class="order" id="order">
   <div class="wrap">
-    <div class="head"><h2>ابدأ رحلتك اليوم</h2><p id="ordersub">لنفسك، أو هدية لابنك أو ابنتك.</p></div>
+    <div class="head"><h2><mark class="hl">ابدأ رحلتك اليوم</mark></h2><p id="ordersub"><mark class="hl b">لنفسك</mark> أو هدية <mark class="hl c">لابنك أو ابنتك</mark></p></div>
+    <div class="price" id="pricebox"><p class="amt" id="sprice">2100 دج</p><p class="yr"><span>فقط</span> <b>عام كامل</b><i>!</i></p><p class="promo" id="promo" hidden></p></div>
     <div class="ogrid">
       <form id="form" novalidate autocomplete="on">
         <fieldset><legend>معلوماتك</legend>
@@ -86,23 +87,14 @@
             <label><input type="radio" name="type" value="home" checked><span><b>إلى المنزل</b><small id="fhome"></small></span></label>
             <label><input type="radio" name="type" value="desk"><span><b>إلى المكتب</b><small id="fdesk"></small></span></label><p class="e"></p></div>
           <div class="f"><label for="commune">البلدية</label><select id="commune" name="commune" required disabled><option value="">اختر الولاية أولاً</option></select><p class="e"></p></div>
+          <div class="total" id="total" aria-live="polite" hidden><dl><div><dt>السعر</dt><dd id="tprice"></dd></div><div><dt>التوصيل</dt><dd id="sship"></dd></div><div class="tot"><dt>السعر الإجمالي</dt><dd id="stotal"></dd></div></dl><p id="cod" hidden>الدفع نقداً عند الاستلام.</p></div>
           <div class="f" id="addrbox"><label for="address">العنوان التفصيلي <small>(اختياري)</small></label><input id="address" name="address" autocomplete="street-address" maxlength="160" placeholder="الحي، الشارع، رقم المنزل"><p class="e"></p></div>
           <details class="f"><summary>أضف ملاحظة (اختياري)</summary><textarea id="notes" name="notes" rows="2" maxlength="300" aria-label="ملاحظات"></textarea></details>
         </fieldset>
         <div class="hp" aria-hidden="true"><label>اترك هذا الحقل فارغاً<input name="website" id="website" tabindex="-1" autocomplete="off"></label></div>
-        <button class="btn wide" type="submit" id="review">راجع الطلب</button>
+        <button class="btn wide call" type="submit" id="review">اطلب الآن</button>
         <p class="fine">معلوماتك لتأكيد الطلب وتوصيله فقط، ونشاركها مع شركة التوصيل لهذا الغرض.</p>
       </form>
-      <aside class="sum" aria-label="ملخص الطلب">
-        <div class="prod"><svg class="mini" aria-hidden="true"><use href="#bee"/></svg><div><h3><bdi>Bee Language</bdi></h3><p>بطاقة QR + التطبيق</p></div></div>
-        <p class="promo" id="promo" hidden></p>
-        <dl>
-          <div><dt>السعر</dt><dd id="sprice"></dd></div>
-          <div><dt>التوصيل</dt><dd id="sship"></dd></div>
-          <div class="tot"><dt>المجموع</dt><dd id="stotal"></dd></div>
-        </dl>
-        <p class="cod" id="cod" hidden>الدفع نقداً عند الاستلام.</p>
-      </aside>
     </div>
     <div class="done" id="done" tabindex="-1" hidden></div>
   </div>

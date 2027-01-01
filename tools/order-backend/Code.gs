@@ -204,7 +204,7 @@ function openSettings() {
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(FORM_).setWidth(480).setHeight(640), 'إعدادات Bee Language');
 }
 /* the secrets themselves never go back to the screen, only whether they are set */
-function readSettings() { const p = props_(), o = {}; SETTINGS.forEach(k => { o[k] = p[k] || ''; }); SECRETS.forEach(k => { o[k] = !!p[k]; }); return o; }
+function readSettings() { const p = props_(), o = {}; SETTINGS.forEach(k => { o[k] = p[k] || ''; }); SECRETS.forEach(k => { o[k] = !!p[k]; }); o.PRICE = o.PRICE || '2100'; /* suggested; counts only once saved */ return o; }
 function saveSettings(o) {
   const st = PropertiesService.getScriptProperties(), v = k => String(o[k] == null ? '' : o[k]).trim();
   ['PRICE', 'OLD_PRICE'].forEach(k => { if (v(k) && !num_(v(k))) throw Error('أدخل رقماً صحيحاً: ' + k); });

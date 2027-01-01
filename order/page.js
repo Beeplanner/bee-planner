@@ -68,7 +68,7 @@ const put = k => { n = k; week.style.setProperty('--f', k / 7); [...days.childre
 see([week], (e, io) => { if (!e.isIntersecting) return; io.disconnect(); if (still) return put(7); fill = setInterval(() => { put(n + 1); if (n === 7) clearInterval(fill); }, 520); }, { threshold: .5 });
 
 /* entrances, resting animations and the floating button */
-const rv = $$('main h2,.day figure,.week,.app li,.app>p,.ogrid>*');
+const rv = $$('main h2,.day figure,.week,.app li,.app>p,.head p,.price,.ogrid>*');
 rv.forEach(e => { e.classList.add('rv'); e.style.setProperty('--rd', ([...e.parentNode.children].indexOf(e) % 3) * .1 + 's'); });
 see(rv, (e, io) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }, { rootMargin: '0px 0px -6%' });
 see([$('.hero'), $('.daily'), $('.app')], e => e.target.classList.toggle('rest', !e.isIntersecting));
