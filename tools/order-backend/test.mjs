@@ -14,7 +14,7 @@ export function gas() {
     setFontWeight() { return this; }, setBackground() { return this; }, setFontColor() { return this; }, setDataValidation() { return this; }, getRow: () => r, getNumRows: () => n,
     createTextFinder: t => ({ matchEntireCell() { return this; }, findNext() { for (let i = 0; i < n; i++) if (String((s.d[r - 1 + i] || [])[c - 1] ?? '').toLowerCase() === t.toLowerCase()) return range(s, r + i, c); return null; } })
   });
-  const tab = n => ({ d: [], getName: () => n, getRange(...a) { return range(this, ...a); }, getLastRow() { let l = 0; this.d.forEach((r, i) => { if (r && r.some(v => v !== '' && v != null)) l = i + 1; }); return l; }, getMaxRows: () => 1000, setRightToLeft() {}, setFrozenRows() {}, hideColumns() {}, getActiveRange() { return range(this, S.sel[0], 1, S.sel[1], 1); } });
+  const tab = n => ({ d: [], getName: () => n, getRange(...a) { return range(this, ...a); }, getLastRow() { let l = 0; this.d.forEach((r, i) => { if (r && r.some(v => v !== '' && v != null)) l = i + 1; }); return l; }, getMaxRows: () => 1000, setRightToLeft() {}, setFrozenRows() {}, hideColumns() {}, setConditionalFormatRules(a) { this.rules = a; }, getActiveRange() { return range(this, S.sel[0], 1, S.sel[1], 1); } });
   const book = { getId: () => 'sheet1', getSheetByName: n => S.tabs[n] || null, insertSheet: n => S.tabs[n] = tab(n) };
   const ui = { Button: { YES: 1 }, ButtonSet: { YES_NO: 1 }, alert(...a) { S.alerts.push(a.slice(0, 2).join(' | ')); return S.no ? 0 : 1; } };
   const res = (code, b) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(b) });
@@ -37,13 +37,13 @@ export function gas() {
     PropertiesService: { getScriptProperties: () => ({ getProperties: () => ({ ...S.props }), getProperty: k => S.props[k] ?? null, setProperty(k, v) { S.props[k] = String(v); }, deleteProperty(k) { delete S.props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => S.cache.get(k) ?? null, put(k, v) { S.cache.set(k, v); }, remove(k) { S.cache.delete(k); } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => !S.locked, releaseLock() {} }) },
-    SpreadsheetApp: { getUi: () => ui, getActiveSpreadsheet: () => book, openById: () => book, getActiveSheet: () => S.tabs['الطلبات'], flush() {}, newDataValidation: () => ({ requireValueInList() { return this; }, build() {} }) },
+    SpreadsheetApp: { getUi: () => ui, getActiveSpreadsheet: () => book, openById: () => book, getActiveSheet: () => S.tabs['الطلبات'], flush() {}, newDataValidation: () => ({ requireValueInList() { return this; }, build() {} }), newConditionalFormatRule: () => ({ whenTextEqualTo(t) { this.t = t; return this; }, setBackground(c) { this.c = c; return this; }, setRanges() { return this; }, build() { return [this.t, this.c]; } }) },
     ContentService: { MimeType: {}, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
     Utilities: { getUuid: () => crypto.randomUUID(), formatDate(d, z, f) { const s = new Date(+d + 36e5).toISOString(); return f.replace('yyyy', s.slice(0, 4)).replace('yy', s.slice(2, 4)).replace('MM', s.slice(5, 7)).replace('dd', s.slice(8, 10)).replace('HH', s.slice(11, 13)).replace('mm', s.slice(14, 16)).replace('ss', s.slice(17, 19)); } },
     UrlFetchApp: { fetch(u, o = {}) {
       if (!u.startsWith('https://api.telegram.org/')) return eco(new URL(u), o);
       if (S.tgDown) throw Error('DNS error: ' + u); if (S.tgRefuse) return res(400, { ok: false, description: 'chat not found' });
-      S.tg.push(JSON.parse(o.payload)); return res(200, { ok: true }); } }
+      if (u.endsWith('/getUpdates')) return res(200, { ok: true, result: S.updates || [] }); S.tg.push(JSON.parse(o.payload)); return res(200, { ok: true }); } }
   };
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('./Code.gs', import.meta.url), 'utf8'), ctx);
   const d = () => S.tabs['الطلبات']?.d || [];
@@ -74,6 +74,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     'formulas stay text'() { const g = gas(); g.S.props = { ...FULL }; g.post(order({ name: '=IMPORTXML("x")', address: '+1+1 rue', notes: '@x' })); const [w] = g.rows(); assert.equal(w['Customer Name'], '=IMPORTXML("x")'); assert.equal(w.Address, '+1+1 rue'); },
     'visitors can read prices only'() { const g = gas(); g.S.props = { ...FULL, PIXEL_ID: '1234567890' }; g.post(order()); const c = g.get({ action: 'config' }), t = JSON.stringify(c); assert.equal(c.price, 2500); assert.equal(c.shipping.length, 3); assert.equal(c.shipping[2].desk, null); for (const s of ['eco-test', 'tg-test', '777', '0550000001', 'أمينة']) assert.ok(!t.includes(s), s); assert.equal(g.get({ action: 'orders' }).error, 'unknown'); assert.equal(g.get({}).error, 'unknown'); assert.equal(g.get({ action: 'communes', w: '16' }).communes.length, 2); assert.equal(g.get({ action: 'communes', w: '../x' }).ok, false); assert.ok(!JSON.stringify(g.ctx.readSettings()).includes('eco-test')); },
     'EcoTrack down: last fees are used; never set: confirmed by phone'() { const g = gas(); g.S.props = { ...FULL }; g.get({ action: 'config' }); g.S.cache.clear(); g.S.ecoDown = true; assert.equal(g.get({ action: 'config' }).shipping.length, 3); assert.ok(g.post(order()).ok); const h = gas(); h.S.props = { PRICE: '2500' }; assert.equal(h.get({ action: 'config' }).shipping, null); const r = h.post(order({ wilayaName: 'الجزائر', quote: { price: 2500, shipping: null, total: null } })); assert.ok(r.ok); assert.equal(r.total, null); assert.equal(h.rows()[0].Wilaya, '16 الجزائر'); assert.equal(h.rows()[0].Telegram, 'غير مضبوط'); },
+    'the owner\'s own delivery prices: empty list ignored, then used first'() {
+      const g = gas(); g.S.props = { ...FULL }; g.ctx.feesSheet_(); const t = g.S.tabs['أسعار التوصيل'].d; assert.equal(t.length, 70); assert.equal(t[16][1], 'الجزائر'); assert.equal(g.get({ action: 'config' }).shipping.length, 3);
+      t[16][2] = 600; t[16][3] = '400 دج'; t[9][2] = 0; t[33][2] = 'غير متاح'; const s = g.get({ action: 'config' }).shipping; assert.deepEqual(s, [{ id: 9, name: 'البليدة', home: 0, desk: null }, { id: 16, name: 'الجزائر', home: 600, desk: 400 }]);
+      const r = g.post(order({ quote: { price: 2500, shipping: 600, total: 3100 } })); assert.equal(r.total, 3100); assert.equal(g.rows()[0].Wilaya, '16 الجزائر'); assert.equal(g.post(order()).error, 'price_changed'); assert.ok(g.post(order({ wilaya: 33, commune: 'Illizi' })).fields.includes('wilaya'));
+      assert.equal(g.S.tabs['الطلبات'].rules.length, 7); assert.ok(g.S.tabs['الطلبات'].rules.every(x => x[1]));
+    },
+    'Telegram is linked from one button, and the token stays hidden'() {
+      const g = gas(); assert.match(g.ctx.findChat('').msg, /الصق/); assert.match(g.ctx.findChat(' 123456:tg-test ').msg, /أرسل له/); g.S.updates = [{ message: { chat: { id: 777, first_name: 'أمينة' } } }]; const f = g.ctx.findChat(''); assert.equal(f.id, '777'); assert.match(f.msg, /أمينة/); assert.equal(g.S.props.TG_CHAT, undefined);
+      assert.match(g.ctx.useChat('777'), /^وصلت/); assert.equal(g.S.tg[0].chat_id, '777'); assert.throws(() => g.ctx.useChat('x')); assert.ok(!JSON.stringify(g.ctx.readSettings()).includes('tg-test')); g.ctx.saveSettings({ PRICE: '2100', TG_CHAT: '777' }); assert.equal(g.S.props.TG_TOKEN, '123456:tg-test');
+    },
     'no price: closed'() { const g = gas(); assert.equal(g.post(order()).error, 'closed'); },
     'shipments: only confirmed rows, once, after approval'() {
       const g = gas(); g.S.props = { ...FULL }; const a = g.post(order()); g.S.sel = [2, 1]; g.ctx.sendSelected(); assert.equal(g.S.parcels.length, 0); g.set(0, 'Status', 'مؤكد'); g.S.no = true; g.ctx.sendSelected(); assert.equal(g.S.parcels.length, 0); g.S.no = false; g.ctx.sendSelected();
