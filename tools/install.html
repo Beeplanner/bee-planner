@@ -7,7 +7,7 @@ body.home.can-install main{padding-bottom:calc(92px + env(safe-area-inset-bottom
 @media(max-height:760px){body:has(.gate .err.show) #install{display:none}}
 @media(max-height:600px){body.can-install:has(.gate) .logo img{height:64px!important}body.can-install:has(.gate) main{padding-top:6px}body.can-install:has(.gate) :is(h1,.bac){font-size:1.5rem;margin-block:2px}}
 #how{position:fixed;inset:0;z-index:9;display:grid;align-items:end;justify-items:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));background:#04061699;animation:soft .3s}#how[hidden]{display:none}
-#how>div{width:min(100%,440px);padding:20px;border-radius:26px;background:#121a45;border:1px solid #ffffff2e;box-shadow:0 20px 60px #000a}#how h3{margin:0 0 10px}#how ol{text-align:start;margin:0 0 14px;padding-inline-start:24px;line-height:2}#how button,#how a{width:100%;margin-top:8px}#how a{display:block;text-align:center;text-decoration:none;padding:13px;border-radius:18px;font-weight:800}</style>
+#how>div{width:min(100%,440px);padding:20px;border-radius:26px;background:#121a45;border:1px solid #ffffff2e;box-shadow:0 20px 60px #000a}#how h3{margin:0 0 10px}#how ol{text-align:start;margin:0 0 14px;padding-inline-start:24px;line-height:2}#how details{text-align:start;margin:0 0 10px;padding:10px 14px;border-radius:16px;background:#ffffff12}#how summary{cursor:pointer;font-weight:700;color:#ffd66b}#how details ol{margin:8px 0 0}#how>div{max-height:86vh;overflow:auto}#how button,#how a{width:100%;margin-top:8px}#how a{display:block;text-align:center;text-decoration:none;padding:13px;border-radius:18px;font-weight:800}</style>
 <button id="install" class="go" type="button" hidden>📲 تثبيت التطبيق</button>
 <button id="update" class="go" type="button" hidden>✨ تحديث جديد، اضغط هنا</button>
 <div id="how" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق" hidden><div></div></div>
@@ -15,8 +15,8 @@ body.home.can-install main{padding-bottom:calc(92px + env(safe-area-inset-bottom
 /* Installable app: offline copy, and a button shown only when the browser can install */
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
  const V='__VERSION__',sw=navigator.serviceWorker,b=document.getElementById('update');
- sw.register('sw.js').then(()=>sw.ready).then(r=>{const check=()=>{if(document.hidden)return;r.update().catch(()=>{});if(r.active)r.active.postMessage('check')};
-  check();document.addEventListener('visibilitychange',check);addEventListener('online',check)}).catch(()=>{});
+ sw.register('sw.js').then(()=>sw.ready).then(r=>{const check=()=>{if(document.hidden)return;r.update().catch(()=>{});if(r.active)r.active.postMessage(BEE.on?'unlocked':'check')};
+  check();document.addEventListener('visibilitychange',check);addEventListener('online',check);document.addEventListener('bee-on',()=>setTimeout(check,1500))}).catch(()=>{});
  /* a new version is saved: on the first screen reopen at once, during work offer a button */
  sw.addEventListener('message',e=>{if(!e.data.version||e.data.version===V)return;
   let busy=true,last;try{last=sessionStorage.getItem('bee-up');sessionStorage.setItem('bee-up',e.data.version)}catch(x){last=1}
@@ -34,9 +34,13 @@ if(location.protocol.startsWith('http')&&!navigator.standalone&&!matchMedia('(di
   :droid&&inside?['اضغط على الزر لتحت باش تفتح الصفحة في Chrome','اضغط «تثبيت التطبيق» من جديد']
   :droid?['افتح قائمة المتصفح (⋮)','اختر «تثبيت التطبيق» ولا «إضافة إلى الشاشة الرئيسية»','إذا ما لقيتهاش، شوف الشاشة الرئيسية: يمكن راه مثبّت من قبل']
   :['افتح الصفحة في Chrome ولا Edge','اضغط على علامة التثبيت في شريط العنوان','إذا ما لقيتهاش، يمكن التطبيق راه مثبّت من قبل'];
+ const stuck=['افتح Play Store وشوف إذا كاين تحميل عالق، كمّلو ولا ألغيه','تأكد بلي كاين مكان فارغ في الهاتف، ونحّي VPN','أعد تشغيل الهاتف وعاود التثبيت','حل سريع: قائمة Chrome (⋮) ← «إضافة إلى الشاشة الرئيسية» ← <b>«إنشاء اختصار»</b>'];
  const close=()=>{how.hidden=true;b.focus()};
  how.onclick=e=>{if(e.target===how)close()};addEventListener('keydown',e=>{if(e.key==='Escape'&&!how.hidden)close()});
- b.onclick=()=>{if(ask){const p=ask;ask=null;return p.prompt()}
-  how.firstElementChild.innerHTML='<h3>📲 تثبيت التطبيق</h3><ol>'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+(droid&&inside?'<a class="go" href="intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>':'')+'<button type="button">فهمت</button>';
+ b.onclick=()=>{if(ask){const p=ask;ask=null;const c=navigator.serviceWorker.controller;if(c)c.postMessage('installing');
+   p.prompt();return p.userChoice&&p.userChoice.then(x=>{if(x.outcome!=='accepted')return;panel(['خلي الصفحة مفتوحة والإنترنت شاعلة','استنى حتى تبان علامة Bee Planner في الشاشة الرئيسية'],'⏳ التثبيت راه يمشي')})}
+  panel(steps)};
+ const panel=(steps,title='📲 تثبيت التطبيق')=>{
+  how.firstElementChild.innerHTML='<h3>'+title+'</h3><ol>'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+(droid&&!inside?'<details><summary>بقى «installing» وما كملش؟</summary><ol>'+stuck.map(x=>'<li>'+x+'</li>').join('')+'</ol></details>':'')+(droid&&inside?'<a class="go" href="intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>':'')+'<button type="button">فهمت</button>';
   how.querySelector('button').onclick=close;how.hidden=false;how.querySelector('button').focus()}}
 </script>

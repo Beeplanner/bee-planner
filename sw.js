@@ -9,14 +9,19 @@ const get = async u => {
   return r;
 };
 
+// Visitors without a code get only the page: the lessons (4 MB) are saved once a code has opened them,
+// so nothing heavy competes with installing the app.
+const isContent = r => /\/content-\w+\.bin$/.test(r.url);
 // The page, keys.json and the content belong together: they are replaced only once all are here.
-async function update() {
+async function update(unlocked) {
   const cache = await caches.open(CACHE), keys = await get('keys.json');
   const want = (await keys.clone().json()).content, old = await cache.match(full('keys.json'));
   const had = old && (await old.clone().json()).content;
-  if (want !== had || !await cache.match(full('./'))) {
+  const lessons = unlocked || (await cache.keys()).some(isContent);
+  if (want !== had || !await cache.match(full('./')) || (lessons && !await cache.match(full(want)))) {
     const page = await get('./');
-    if (!await caches.match(full(want))) await cache.add(full(want));
+    if (!lessons) { /* page only */ }
+    else if (!await caches.match(full(want))) await cache.add(full(want));
     else if (!await cache.match(full(want))) await cache.put(full(want), await caches.match(full(want)));
     await cache.put(full('./'), page);
     const before = old ? sounds(await old.json()) : [];
@@ -31,14 +36,14 @@ const sounds = k => k.audio || [];
 // The recordings are saved one by one after everything else; what is missing is fetched the next time.
 async function saveSounds() {
   const cache = await caches.open(CACHE), keys = await cache.match(full('keys.json'));
-  if (keys) for (const f of sounds(await keys.json())) if (!await cache.match(full(f))) await cache.add(full(f));
+  if (keys) for (const f of sounds(await keys.json())) if (Date.now() < hold) return; else if (!await cache.match(full(f))) await cache.add(full(f));
 }
-let running, saving;
-const check = () => running = running || update().finally(() => { running = null; });
-async function tell() {
-  const version = await check();
+let running, saving, hold = 0;
+const check = unlocked => running = running || update(unlocked).finally(() => { running = null; });
+async function tell(unlocked) {
+  const version = await check(unlocked);
   for (const c of await self.clients.matchAll()) c.postMessage({ version });
-  await (saving = saving || saveSounds().finally(() => { saving = null; }));
+  if (unlocked && Date.now() >= hold) await (saving = saving || saveSounds().finally(() => { saving = null; }));
 }
 
 self.addEventListener('install', e => {
@@ -56,7 +61,8 @@ self.addEventListener('activate', e => {
   })());
 });
 self.addEventListener('message', e => {
-  if (e.data === 'check') e.waitUntil(tell().catch(() => {}));
+  if (e.data === 'installing') hold = Date.now() + 120000;
+  if (e.data === 'check' || e.data === 'unlocked') e.waitUntil(tell(e.data === 'unlocked').catch(() => {}));
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
@@ -69,7 +75,7 @@ self.addEventListener('fetch', e => {
     const cache = await caches.open(CACHE), saved = await cache.match(key);
     if (saved) return saved;
     const res = await fetch(e.request);
-    if ((font && (res.ok || res.type === 'opaque')) || (res.ok && /\/audio-\w+\.bin$/.test(url.pathname))) e.waitUntil(cache.put(key, res.clone()));
+    if ((font && (res.ok || res.type === 'opaque')) || (res.ok && /\/(content|audio)-\w+\.bin$/.test(url.pathname))) e.waitUntil(cache.put(key, res.clone()));
     return res;
   })());
 });
