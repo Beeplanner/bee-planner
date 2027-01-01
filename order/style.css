@@ -8,7 +8,7 @@
 :root{color-scheme:light;--ink:#1d1a4a;--soft:#5b5580;--line:#e6dff0;--honey:#ffc43d;--pale:#fff4dc;--red:#b3261e;--gap:clamp(44px,6vw,76px);
  --ez:cubic-bezier(.22,1,.36,1);--ez2:cubic-bezier(.34,1.4,.5,1);--sway:cubic-bezier(.45,.05,.55,.95)}
 *{box-sizing:border-box;min-width:0;margin:0}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;background:#0a0d2c}
+html{scroll-behavior:smooth;overflow-x:clip;-webkit-text-size-adjust:100%;background:#0a0d2c}
 body{position:relative;color:#fff;font:400 1.0625rem/1.75 Plex,"Segoe UI",Tahoma,sans-serif;text-align:center;overflow-x:clip;-webkit-tap-highlight-color:transparent;
  background:linear-gradient(#0a0d2c,#1c1a5c 18%,#37267f 38%,#5b2f8c 56%,#8a3d86 70%,#b04a72 80%,#f08a5d 91%,#ffc566)}
 h1,h2,h3,.btn,.brand,legend,b,.days button,figcaption{font-family:Alexandria,Plex,Tahoma,sans-serif}

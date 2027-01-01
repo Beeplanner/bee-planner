@@ -118,7 +118,7 @@ send.onclick = async () => {
       fbp: ads ? cookie('_fbp') : '', fbc: ads ? cookie('_fbc') || (from.fbclid ? `fb.1.${from.at}.${from.fbclid}` : '') : '' }, 45000);
   } catch (e) { /* no answer: r stays null */ }
   busy = false; send.disabled = false; $('edit').disabled = false; send.textContent = 'تأكيد الطلب';
-  if (r && r.ok && r.orderId) { window.PIXEL.track('Lead', { currency: 'DZD', value: r.total || r.price || 0, content_name: 'Bee Language' }, 'lead-' + k); dlg.close(); return done(r, o); }
+  if (r && r.ok && r.orderId) { window.PIXEL.track('Lead', { currency: 'DZD', value: r.total || r.price || 0, content_name: 'Bee Language' }, 'lead-' + k); window.PIXEL.track('Purchase', { ...ev, value: r.price || 0, num_items: 1 }, 'purchase-' + k); dlg.close(); return done(r, o); }
   if (!r) { send.textContent = 'أعد المحاولة'; msg.textContent = 'لم يصلنا تأكيد بتسجيل طلبك. أعد المحاولة بأمان، فلن يُسجَّل الطلب مرتين.'; return; }
   if (r.error === 'price_changed' && r.quote) { cfg.price = r.quote.price; const f = fees && fees.find(x => x.id === o.wilaya); if (r.quote.shipping == null) fees = null; else if (f) f[o.type] = r.quote.shipping; else await load(); sum(); rows(); msg.textContent = 'تغيّر السعر أو مصاريف التوصيل منذ فتحت الصفحة. راجع المجموع الجديد ثم أكّد.'; return; }
   if (r.error === 'invalid') { dlg.close(); const k2 = (r.fields || []).find(f => RULE[f]); if (k2) { const b = $(k2).closest('.f'); b.classList.add('bad'); b.querySelector('.e').textContent = 'تحقق من هذه المعلومة.'; $(k2).focus(); } return; }
