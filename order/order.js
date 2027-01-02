@@ -118,16 +118,18 @@ send.onclick = async () => {
       fbp: ads ? cookie('_fbp') : '', fbc: ads ? cookie('_fbc') || (from.fbclid ? `fb.1.${from.at}.${from.fbclid}` : '') : '' }, 45000);
   } catch (e) { /* no answer: r stays null */ }
   busy = false; send.disabled = false; $('edit').disabled = false; send.textContent = 'تأكيد الطلب';
-  if (r && r.ok && r.orderId) { window.PIXEL.track('Lead', { currency: 'DZD', value: r.total || r.price || 0, content_name: 'Bee Language' }, 'lead-' + k); window.PIXEL.track('Purchase', { ...ev, value: r.price || 0, num_items: 1 }, 'purchase-' + k); dlg.close(); return done(r, o); }
+  if (r && r.ok && r.orderId) { window.PIXEL.track('Lead', { currency: 'DZD', value: r.total || r.price || 0, content_name: 'Bee Language' }, 'lead-' + k); window.PIXEL.track('Purchase', { ...ev, value: r.price || 0, num_items: 1 }, 'purchase-' + k); dlg.close(); return done(r); }
   if (!r) { send.textContent = 'أعد المحاولة'; msg.textContent = 'لم يصلنا تأكيد بتسجيل طلبك. أعد المحاولة بأمان، فلن يُسجَّل الطلب مرتين.'; return; }
   if (r.error === 'price_changed' && r.quote) { cfg.price = r.quote.price; const f = fees && fees.find(x => x.id === o.wilaya); if (r.quote.shipping == null) fees = null; else if (f) f[o.type] = r.quote.shipping; else await load(); sum(); rows(); msg.textContent = 'تغيّر السعر أو مصاريف التوصيل منذ فتحت الصفحة. راجع المجموع الجديد ثم أكّد.'; return; }
   if (r.error === 'invalid') { dlg.close(); const k2 = (r.fields || []).find(f => RULE[f]); if (k2) { const b = $(k2).closest('.f'); b.classList.add('bad'); b.querySelector('.e').textContent = 'تحقق من هذه المعلومة.'; $(k2).focus(); } return; }
   msg.textContent = r.error === 'rate' ? 'وصلتنا عدة طلبات من هذا الرقم خلال دقائق. انتظر قليلاً ثم أعد المحاولة.' : r.error === 'closed' ? 'استقبال الطلبات متوقف حالياً، ولم يُسجَّل طلبك.' : 'لم يُسجَّل طلبك بسبب خلل مؤقت. أعد المحاولة بعد لحظات.';
 };
-function done(r, o) {
+/* the numbers the customer will be called from */
+const CALLERS = ['0676027208', '0663405085'];
+function done(r) {
   const d = $('done'); document.querySelector('.ogrid').hidden = $('pricebox').hidden = true; d.hidden = false;
-  d.innerHTML = '<svg viewBox="0 0 88 88" aria-hidden="true"><path d="M44 3l36 20.5v41L44 85 8 64.5v-41z" fill="#f4ae1a"/><path d="M29 45l11 11 21-24" fill="none" stroke="#141a3c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>سُجّل طلبك</h2><p class="id"></p><p class="t"></p><button class="btn" type="button">تسجيل طلب آخر</button>';
-  d.querySelector('.id').textContent = r.orderId; d.querySelector('.t').textContent = `احتفظ برقم الطلب. سنتصل بك على ${o.phone} لتأكيده قبل الشحن.`;
+  d.innerHTML = '<svg viewBox="0 0 88 88" aria-hidden="true"><path d="M44 3l36 20.5v41L44 85 8 64.5v-41z" fill="#f4ae1a"/><path d="M29 45l11 11 21-24" fill="none" stroke="#141a3c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>سُجّل طلبك</h2><p class="wish">نتمنى لك التوفيق والتميز، زبوننا الكريم</p><p class="id"></p><p class="t">سنتصل بك من أحد هذين الرقمين لتأكيد طلبيتك:</p><p class="tels">' + CALLERS.map((n, i) => `<a class="hl${i ? ' b' : ''}" href="tel:${n}" dir="ltr">${n.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4')}</a>`).join('<span>أو</span>') + '</p><button class="btn" type="button">تسجيل طلب آخر</button>';
+  d.querySelector('.id').textContent = r.orderId;
   d.querySelector('button').onclick = () => { d.hidden = true; document.querySelector('.ogrid').hidden = $('pricebox').hidden = false; form.reset(); mem = null; store.set('bee-req', null); communes(); show(); sum(); };
   $('ordersub').hidden = true; d.focus(); d.scrollIntoView({ block: 'center' });
 }
