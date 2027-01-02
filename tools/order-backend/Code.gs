@@ -9,15 +9,17 @@ const TAB = 'الطلبات', PRODUCT = 'Bee Language', ZONE = 'Africa/Algiers';
 const COLS = ['Order ID', 'Date', 'Customer Name', 'Phone', 'Wilaya', 'Commune', 'Delivery Type', 'Address', 'Product', 'Quantity', 'Product Price', 'Shipping Price', 'Total', 'Status', 'Tracking Number', 'Source',
   'Campaign', 'Notes', 'Review', 'Telegram', 'Wilaya Code', 'Request Key', 'Event ID', 'FBP', 'FBC', 'Follow-up'];
 const C = COLS.reduce((o, n, i) => { o[n] = i + 1; return o; }, {});
-const STATUS = ['جديد', 'مؤكد', 'لا يرد', 'أُرسل للتوصيل', 'تم التسليم', 'مرتجع', 'ملغى', 'تحقق يدوياً'];
+const STATUS = ['جديد', 'مؤكد', 'لا يرد', 'أُرسل للتوصيل', 'تم التسليم', 'مرتجع', 'ملغى', 'وهمي', 'تحقق يدوياً'];
 const HOME = 'إلى المنزل', DESK = 'إلى المكتب', CONFIRM_LATER = 'يُؤكَّد هاتفياً';
-const COLORS = { 'جديد': '#fff2cc', 'مؤكد': '#cfe2ff', 'لا يرد': '#ffd9ec', 'أُرسل للتوصيل': '#e3d7ff', 'تم التسليم': '#d3f2dc', 'مرتجع': '#ffe0cc', 'ملغى': '#e6e6e6', 'تحقق يدوياً': '#ffc9c9' };
+const COLORS = { 'جديد': '#fff2cc', 'مؤكد': '#cfe2ff', 'لا يرد': '#ffd9ec', 'أُرسل للتوصيل': '#e3d7ff', 'تم التسليم': '#d3f2dc', 'مرتجع': '#ffe0cc', 'ملغى': '#e6e6e6', 'وهمي': '#c9c9c9', 'تحقق يدوياً': '#ffc9c9' };
 /* the delivery prices the owner types; an empty cell means "not offered", 0 means free */
 const FEES_TAB = 'أسعار التوصيل', FEES_COLS = ['رقم الولاية', 'الولاية', 'إلى المنزل', 'إلى المكتب'];
 const WILAYAS = 'أدرار، الشلف، الأغواط، أم البواقي، باتنة، بجاية، بسكرة، بشار، البليدة، البويرة، تمنراست، تبسة، تلمسان، تيارت، تيزي وزو، الجزائر، الجلفة، جيجل، سطيف، سعيدة، سكيكدة، سيدي بلعباس، عنابة، قالمة، قسنطينة، المدية، مستغانم، المسيلة، معسكر، ورقلة، وهران، البيض، إليزي، برج بوعريريج، بومرداس، الطارف، تندوف، تيسمسيلت، الوادي، خنشلة، سوق أهراس، تيبازة، ميلة، عين الدفلى، النعامة، عين تموشنت، غرداية، غليزان، تيميمون، برج باجي مختار، أولاد جلال، بني عباس، عين صالح، عين قزام، تقرت، جانت، المغير، المنيعة، أفلو، الأبيض سيدي الشيخ، العريشة، القنطرة، بريكة، بوسعادة، بير العاتر، قصر البخاري، قصر الشلالة، عين وسارة، مسعد'.split('، ');
 /* this web app's own public address: Telegram calls it when a button under an order is pressed */
-const WEB_APP = 'https://script.google.com/macros/s/AKfycbwf_qQk8x8hFnLkPkSUQhxivDSDDKmAD-WMW3z_oM0-PsQf3zWHO6DNvUkm1w7r_cVB/exec', VERSION = 2;
-const BUTTONS = { ok: ['✅', 'مؤكد', '✅ مؤكد'], no: ['❌', 'ملغى', '❌ ملغى'], na: ['📵', 'لا يرد', '📵 الزبون لا يرد'] };
+const WEB_APP = 'https://script.google.com/macros/s/AKfycbwf_qQk8x8hFnLkPkSUQhxivDSDDKmAD-WMW3z_oM0-PsQf3zWHO6DNvUkm1w7r_cVB/exec', VERSION = 3;
+const BUTTONS = { ok: ['✅', 'مؤكد', '✅ مؤكد'], no: ['❌', 'ملغى', '❌ ملغى'], na: ['📵', 'لا يرد', '📵 الزبون لا يرد'], bad: ['🚫', 'وهمي', '🚫 طلب وهمي'] };
+/* a phone with an order marked FAKE is blocked: its next orders are kept in the sheet, but nobody is notified */
+const FAKE = 'وهمي', HELD = 'محجوب';
 const SECRETS = ['ECO_TOKEN', 'TG_TOKEN'], SETTINGS = ['PRICE', 'OLD_PRICE', 'PROMO', 'COD', 'PIXEL_ID', 'ECO_URL', 'TG_CHAT'];
 
 /* ───────── visitors ───────── */
@@ -42,7 +44,7 @@ function doPost(e) {
   } catch (err) { return json_({ ok: false, error: 'invalid', fields: [] }); }
   try { saved = order_(o); } catch (err) { log_('order', err); return json_({ ok: false, error: 'server' }); }
   /* only a recorded, new order is announced; a Telegram failure never changes the customer's answer */
-  if (saved.ok && !saved.duplicate) { try { notify_(saved.orderId); } catch (err) { log_('telegram', err); } }
+  if (saved.ok && !saved.duplicate && !saved.quiet) { try { notify_(saved.orderId); } catch (err) { log_('telegram', err); } }
   return json_(saved);
 }
 
@@ -80,19 +82,20 @@ function order_(o) {
   if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
   try {
     const again = byKey_(sh, x.key); if (again) return again;
-    const id = newId_(sh), now = new Date(), row = [];
+    fresh_(sh);
+    const id = newId_(sh), now = new Date(), row = [], past = history_(sh, x.phone, now);
     const put = (n, v) => { row[C[n] - 1] = v; };
     COLS.forEach(n => put(n, ''));
     put('Order ID', id); put('Date', Utilities.formatDate(now, ZONE, 'yyyy-MM-dd HH:mm:ss')); put('Customer Name', text_(x.name)); put('Phone', "'" + x.phone);
     put('Wilaya', text_(String(x.wilaya).padStart(2, '0') + ' ' + ((f && f.name) || x.wilayaName))); put('Commune', text_(x.commune)); put('Delivery Type', x.type === 'desk' ? DESK : HOME); put('Address', text_(x.address));
     put('Product', PRODUCT); put('Quantity', x.qty); put('Product Price', price); put('Shipping Price', ship == null ? CONFIRM_LATER : ship); put('Total', total == null ? '' : total);
-    put('Status', STATUS[0]); put('Source', text_(x.source)); put('Campaign', text_(x.campaign)); put('Notes', text_(x.notes)); put('Review', similar_(sh, x, now)); put('Telegram', 'في الانتظار');
+    put('Status', past.blocked ? FAKE : STATUS[0]); put('Source', text_(x.source)); put('Campaign', text_(x.campaign)); put('Notes', text_(x.notes)); put('Review', past.text); put('Telegram', past.blocked ? HELD : 'في الانتظار');
     put('Wilaya Code', x.wilaya); put('Request Key', x.key); put('Event ID', text_(x.eventId)); put('FBP', text_(x.fbp)); put('FBC', text_(x.fbc));
     const at = sh.getLastRow() + 1;
     sh.getRange(at, 1, 1, COLS.length).setValues([row]); SpreadsheetApp.flush();
     /* read it back: the page says "recorded" only when the row is really there */
     if (sh.getRange(at, C['Order ID']).getValue() !== id) throw Error('row not written');
-    return { ok: true, orderId: id, price: price, qty: x.qty, shipping: ship, total: total };
+    return { ok: true, orderId: id, price: price, qty: x.qty, shipping: ship, total: total, quiet: past.blocked };
   } finally { lock.releaseLock(); }
 }
 
@@ -114,7 +117,7 @@ function findRow_(sh, col, v) {
 function byKey_(sh, key) {
   const r = findRow_(sh, 'Request Key', key); if (!r) return null;
   const v = sh.getRange(r, 1, 1, COLS.length).getValues()[0], g = n => v[C[n] - 1], ship = g('Shipping Price');
-  return { ok: true, duplicate: true, orderId: g('Order ID'), price: g('Product Price'), qty: g('Quantity'), shipping: typeof ship === 'number' ? ship : null, total: g('Total') === '' ? null : g('Total') };
+  return { ok: true, duplicate: true, orderId: g('Order ID'), price: g('Product Price'), qty: g('Quantity'), shipping: typeof ship === 'number' ? ship : null, total: g('Total') === '' ? null : g('Total'), quiet: g('Telegram') === HELD };
 }
 function newId_(sh) {
   const abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', day = Utilities.formatDate(new Date(), ZONE, 'yyMMdd');
@@ -125,12 +128,28 @@ function newId_(sh) {
   }
   throw Error('no id');
 }
-/* a second order from the same phone is accepted, and only marked for a look */
-function similar_(sh, x, now) {
-  const last = rows_(sh).slice(-300).reverse().find(r => String(r[C.Phone - 1]).replace(/\D/g, '') === x.phone && r[C.Status - 1] !== 'ملغى');
-  if (!last) return '';
-  const today = Utilities.formatDate(now, ZONE, 'yyyy-MM-dd'), d = last[C.Date - 1], day = d instanceof Date ? Utilities.formatDate(d, ZONE, 'yyyy-MM-dd') : String(d).slice(0, 10);
-  return (day === today ? 'طلب ثانٍ في نفس اليوم، راجع ' : 'زبون سابق، راجع ') + last[C['Order ID'] - 1];
+/* what this phone ordered before. A new order is still accepted: the history is only shown */
+const phone_ = v => String(v).replace(/\D/g, '').padStart(10, '0');
+function history_(sh, phone, now) {
+  const old = rows_(sh).filter(r => r[0] && phone_(r[C.Phone - 1]) === phone); if (!old.length) return { text: '', blocked: false };
+  const last = old[old.length - 1], today = Utilities.formatDate(now, ZONE, 'yyyy-MM-dd'), d = last[C.Date - 1], day = d instanceof Date ? Utilities.formatDate(d, ZONE, 'yyyy-MM-dd') : String(d).slice(0, 10);
+  const n = STATUS.map(t => [old.filter(r => r[C.Status - 1] === t).length, t]).filter(x => x[0]).map(x => x[0] + ' ' + x[1]).join('، ');
+  return { text: (day === today ? 'طلب آخر في نفس اليوم. ' : '') + 'طلبات سابقة لهذا الرقم: ' + (n || old.length) + ' (آخرها ' + last[C['Order ID'] - 1] + ')', blocked: old.some(r => r[C.Status - 1] === FAKE) };
+}
+/* lifts the block of a phone. Its newest held order becomes new again and its id is returned, to be announced; the rest are cancelled */
+function release_(sh, phone) {
+  let id = ''; const all = rows_(sh);
+  for (let i = all.length - 1; i >= 0; i--) {
+    const v = all[i]; if (!v[0] || v[C.Status - 1] !== FAKE || phone_(v[C.Phone - 1]) !== phone) continue;
+    const wake = !id && v[C.Telegram - 1] === HELD; if (wake) id = v[0];
+    sh.getRange(i + 2, C.Status).setValue(wake ? STATUS[0] : 'ملغى'); if (wake) sh.getRange(i + 2, C.Telegram).setValue('في الانتظار');
+  }
+  SpreadsheetApp.flush(); return id;
+}
+/* after an update of this file, the sheet gets the new statuses and colours once */
+function fresh_(sh) {
+  const st = PropertiesService.getScriptProperties(); if (st.getProperty('SHEET_V') === String(VERSION)) return;
+  try { style_(sh); st.setProperty('SHEET_V', String(VERSION)); } catch (err) { log_('style', err); }
 }
 /* counts within 10 minutes */
 function tooMany_(k, max) { const c = CacheService.getScriptCache(), key = 'rate-' + k, n = Number(c.get(key) || 0) + 1; c.put(key, String(n), 600); return n > max; }
@@ -208,11 +227,11 @@ function orderText_(sh, r) {
   const lines = ['🐝 طلب جديد', g('Order ID'), '', 'الاسم: ' + g('Customer Name'), 'الهاتف: ' + g('Phone'), 'الولاية: ' + g('Wilaya'), 'البلدية: ' + g('Commune'), 'التوصيل: ' + g('Delivery Type')];
   if (g('Address')) lines.push('العنوان: ' + g('Address'));
   lines.push('', 'المنتج: ' + g('Product') + ' × ' + g('Quantity'), 'سعر المنتج: ' + da(g('Product Price')), 'التوصيل: ' + da(g('Shipping Price')), 'المجموع: ' + da(g('Total')));
-  if (g('Notes')) lines.push('', 'ملاحظات: ' + g('Notes')); if (g('Review')) lines.push('⚠️ ' + g('Review'));
+  if (g('Notes')) lines.push('', 'ملاحظات: ' + g('Notes')); if (g('Review')) lines.push('', (/ملغى|مرتجع|لا يرد|وهمي|نفس اليوم/.test(g('Review')) ? '⚠️ ' : 'ℹ️ ') + g('Review'));
   const b = Object.values(BUTTONS).find(x => x[1] === g('Status')); if (b && g('Follow-up')) lines.push('', b[0] + ' ' + g('Follow-up'));
   return lines.join('\n');
 }
-function keys_(id) { const k = n => ({ text: BUTTONS[n][2], callback_data: n + '|' + id }); return { inline_keyboard: [[k('ok'), k('no')], [k('na')]] }; }
+function keys_(id) { const k = n => ({ text: BUTTONS[n][2], callback_data: n + '|' + id }); return { inline_keyboard: [[k('ok'), k('no')], [k('na')], [k('bad')]] }; }
 
 /* Telegram sends button presses to this web app, with a random word that only Telegram knows */
 function hookOn_() {
@@ -227,12 +246,13 @@ function pressed_(e) {
   if (String(q.message.chat.id) !== p.TG_CHAT) return say('هذه المحادثة غير مربوطة بالطلبات.', true);
   const at = { chat_id: q.message.chat.id, message_id: q.message.message_id };
   if (q.data === 'test') { say('الأزرار تعمل ✅'); return tg_('editMessageText', Object.assign(at, { text: '🐝 تجربة ناجحة: الإشعارات والأزرار تعمل ✅' })); }
-  const m = String(q.data || '').match(/^(ok|no|na)\|(BL-\d{6}-\w{5})$/); if (!m) return say('زر غير معروف.');
+  const m = String(q.data || '').match(/^(ok|no|na|bad)\|(BL-\d{6}-\w{5})$/); if (!m) return say('زر غير معروف.');
   const c = CacheService.getScriptCache(), seen = 'tg-' + u.update_id; if (c.get(seen)) return;
   const lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) return say('النظام مشغول، اضغط مرة أخرى.', true);
-  let text, done;
+  let text, done, wake = '';
   try {
     const sh = sheet_(), r = findRow_(sh, 'Order ID', m[2]); if (!r) return say('لم أجد هذا الطلب في الجدول.', true);
+    fresh_(sh);
     const now = sh.getRange(r, C.Status).getValue(), b = BUTTONS[m[1]];
     /* after the parcel exists, only the owner changes the status, in the sheet */
     if (now !== STATUS[0] && !Object.values(BUTTONS).some(x => x[1] === now)) return say('حالة الطلب الآن «' + now + '»، ولا تتغيّر من هنا.', true);
@@ -241,9 +261,12 @@ function pressed_(e) {
     let n = Number((old.match(/^لا يرد ×(\d+)/) || [])[1] || 0); if (m[1] === 'na' && !c.get('na-' + m[2])) { n++; c.put('na-' + m[2], '1', 60); }
     sh.getRange(r, C.Status).setValue(b[1]); cell.setValue((m[1] === 'na' ? 'لا يرد ×' + n : b[1]) + ' · ' + who + ' · ' + Utilities.formatDate(new Date(), ZONE, 'dd/MM HH:mm')); SpreadsheetApp.flush();
     if (sh.getRange(r, C.Status).getValue() !== b[1]) throw Error('status not written');
-    c.put(seen, '1', 21600); text = orderText_(sh, r); done = b[0] + ' ' + b[1] + (m[1] === 'na' ? ' ×' + n : '') + ' — سُجّل في الجدول';
+    /* a wrong "fake" is corrected by pressing the right button: the phone is no longer blocked */
+    if (now === FAKE && b[1] !== FAKE) wake = release_(sh, phone_(sh.getRange(r, C.Phone).getValue()));
+    c.put(seen, '1', 21600); text = orderText_(sh, r); done = b[0] + ' ' + b[1] + (m[1] === 'na' ? ' ×' + n : '') + (m[1] === 'bad' ? ' — حُظر هذا الرقم' : now === FAKE ? ' — رُفع الحظر عن الرقم' : ' — سُجّل في الجدول');
   } catch (err) { log_('button', err); return say('لم تُسجَّل الحالة. اضغط مرة أخرى.', true); } finally { lock.releaseLock(); }
   say(done); tg_('editMessageText', Object.assign(at, { text: text, reply_markup: keys_(m[2]) }));
+  if (wake) notify_(wake);
 }
 
 /* ───────── the owner's menu ───────── */
@@ -251,7 +274,8 @@ function pressed_(e) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Bee Language')
     .addItem('الإعدادات', 'openSettings').addItem('إرسال الطلبات المحددة إلى EcoTrack', 'sendSelected')
-    .addItem('إعادة إشعارات Telegram الفاشلة', 'retryTelegram').addToUi();
+    .addItem('إعادة إشعارات Telegram الفاشلة', 'retryTelegram')
+    .addItem('رفع الحظر عن رقم الطلب المحدد', 'unblockSelected').addToUi();
 }
 function book_() { const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID'); return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet(); }
 function sheet_() {
@@ -321,8 +345,19 @@ function useChat(id) {
 function testTelegram() { const p = props_(); if (!p.TG_TOKEN || !p.TG_CHAT) return 'أدخل Token البوت والمحادثة ثم احفظ.'; const r = tg_('sendMessage', { chat_id: p.TG_CHAT, text: '🐝 تجربة: الإشعارات تعمل. اضغط الزر لتجربة الأزرار.', reply_markup: { inline_keyboard: [[{ text: '👆 جرّب الزر', callback_data: 'test' }]] } }); return r && r.ok ? 'وصلت الرسالة إلى Telegram. اضغط الزر الذي تحتها للتجربة.' : 'لم تُرسل: ' + ((r && r.description) || 'خطأ'); }
 
 function retryTelegram() {
-  let n = 0, ok = 0; rows_(sheet_()).forEach(r => { if (r[0] && r[C.Telegram - 1] !== 'أُرسل') { n++; if (notify_(r[0])) ok++; } });
+  let n = 0, ok = 0; rows_(sheet_()).forEach(r => { if (r[0] && r[C.Telegram - 1] !== 'أُرسل' && r[C.Telegram - 1] !== HELD) { n++; if (notify_(r[0])) ok++; } });
   SpreadsheetApp.getUi().alert(n ? 'أُرسل ' + ok + ' من ' + n : 'لا توجد إشعارات فاشلة.');
+}
+
+function unblockSelected() {
+  const ui = SpreadsheetApp.getUi(), sh = sheet_(), act = SpreadsheetApp.getActiveSheet(), r = act.getName() === TAB ? act.getActiveRange().getRow() : 0;
+  const v = r > 1 ? sh.getRange(r, 1, 1, COLS.length).getValues()[0] : []; if (!v[0]) return ui.alert('افتح ورقة ' + TAB + ' وحدد طلباً من هذا الرقم أولاً.');
+  const phone = phone_(v[C.Phone - 1]); if (!rows_(sh).some(x => x[C.Status - 1] === FAKE && phone_(x[C.Phone - 1]) === phone)) return ui.alert('هذا الرقم غير محظور: ' + phone);
+  if (ui.alert('رفع الحظر عن ' + phone + '؟', 'آخر طلب محجوب لهذا الرقم يرجع «جديد» ويصل إشعاره. الطلبات الأخرى المسجلة «وهمي» تصبح «ملغى».', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return ui.alert('النظام مشغول، أعد المحاولة.');
+  let id; try { id = release_(sh, phone); } finally { lock.releaseLock(); }
+  if (id) { try { notify_(id); } catch (err) { log_('telegram', err); } }
+  ui.alert('رُفع الحظر عن ' + phone + '.');
 }
 
 /* Shipments are created only here, by the owner, for rows marked "مؤكد" */
