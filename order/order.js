@@ -109,15 +109,17 @@ const key = s => { const k = store.get('bee-req'); if (k && k.s === s) return k.
 let mem = null;
 const cookie = n => (document.cookie.match('(?:^|; )' + n + '=([^;]*)') || [])[1] || '';
 send.onclick = async () => {
-  if (busy || state !== 'open') return; busy = true; send.disabled = true; $('edit').disabled = true; send.textContent = 'جاري التسجيل…'; msg.textContent = '';
+  if (busy || state !== 'open') return; busy = true; send.disabled = true; $('edit').disabled = true; send.textContent = 'جاري التسجيل…'; send.classList.add('wait'); msg.textContent = '';
   const t = totals(), o = { name: form.name.value.trim(), phone: phone($('phone').value), wilaya: +$('wilaya').value, commune: $('commune').value, type: type(), address: type() === 'home' ? $('address').value.trim() : '', notes: $('notes').value.trim(), website: $('website').value };
   const s = JSON.stringify(o), k = mem && mem.s === s ? mem.k : key(s), ads = window.PIXEL.agreed();
   let r = null;
   try {
-    r = await call('', { ...o, key: k, wilayaName: (dz.find(d => d[0] === o.wilaya) || [])[1] || '', quote: { price: t.price, shipping: t.shipping, total: t.total }, source: from.source, campaign: from.campaign, eventId: 'lead-' + k,
+    r = await call('', { ...o, key: k, wilayaName: (dz.find(d => d[0] === o.wilaya) || [])[1] || '', quote: { price: t.price, shipping: t.shipping, total: t.total }, source: from.source, campaign: from.campaign, eventId: 'lead-' + k, later: 1,
       fbp: ads ? cookie('_fbp') : '', fbc: ads ? cookie('_fbc') || (from.fbclid ? `fb.1.${from.at}.${from.fbclid}` : '') : '' }, 45000);
   } catch (e) { /* no answer: r stays null */ }
-  busy = false; send.disabled = false; $('edit').disabled = false; send.textContent = 'تأكيد الطلب';
+  busy = false; send.disabled = false; send.classList.remove('wait'); $('edit').disabled = false; send.textContent = 'تأكيد الطلب';
+  /* the order is recorded: ask for the owner's message without keeping the customer waiting; it goes out even if the page is closed */
+  if (r && r.ok && r.later) { const tell = () => fetch(API, { method: 'POST', body: JSON.stringify({ announce: k }), keepalive: true }); tell().catch(() => setTimeout(() => tell().catch(() => {}), 1500)); }
   if (r && r.ok && r.orderId) { if (!r.quiet) { window.PIXEL.track('Lead', { currency: 'DZD', value: r.total || r.price || 0, content_name: 'Bee Language' }, 'lead-' + k); window.PIXEL.track('Purchase', { ...ev, value: r.price || 0, num_items: 1 }, 'purchase-' + k); } dlg.close(); return done(r); }
   if (!r) { send.textContent = 'أعد المحاولة'; msg.textContent = 'لم يصلنا تأكيد بتسجيل طلبك. أعد المحاولة بأمان، فلن يُسجَّل الطلب مرتين.'; return; }
   if (r.error === 'price_changed' && r.quote) { cfg.price = r.quote.price; const f = fees && fees.find(x => x.id === o.wilaya); if (r.quote.shipping == null) fees = null; else if (f) f[o.type] = r.quote.shipping; else await load(); sum(); rows(); msg.textContent = 'تغيّر السعر أو مصاريف التوصيل منذ فتحت الصفحة. راجع المجموع الجديد ثم أكّد.'; return; }

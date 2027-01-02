@@ -16,10 +16,10 @@ const COLORS = { 'جديد': '#fff2cc', 'مؤكد': '#cfe2ff', 'لا يرد': '#
 const FEES_TAB = 'أسعار التوصيل', FEES_COLS = ['رقم الولاية', 'الولاية', 'إلى المنزل', 'إلى المكتب'];
 const WILAYAS = 'أدرار، الشلف، الأغواط، أم البواقي، باتنة، بجاية، بسكرة، بشار، البليدة، البويرة، تمنراست، تبسة، تلمسان، تيارت، تيزي وزو، الجزائر، الجلفة، جيجل، سطيف، سعيدة، سكيكدة، سيدي بلعباس، عنابة، قالمة، قسنطينة، المدية، مستغانم، المسيلة، معسكر، ورقلة، وهران، البيض، إليزي، برج بوعريريج، بومرداس، الطارف، تندوف، تيسمسيلت، الوادي، خنشلة، سوق أهراس، تيبازة، ميلة، عين الدفلى، النعامة، عين تموشنت، غرداية، غليزان، تيميمون، برج باجي مختار، أولاد جلال، بني عباس، عين صالح، عين قزام، تقرت، جانت، المغير، المنيعة، أفلو، الأبيض سيدي الشيخ، العريشة، القنطرة، بريكة، بوسعادة، بير العاتر، قصر البخاري، قصر الشلالة، عين وسارة، مسعد'.split('، ');
 /* this web app's own public address: Telegram calls it when a button under an order is pressed */
-const WEB_APP = 'https://script.google.com/macros/s/AKfycbwf_qQk8x8hFnLkPkSUQhxivDSDDKmAD-WMW3z_oM0-PsQf3zWHO6DNvUkm1w7r_cVB/exec', VERSION = 4;
+const WEB_APP = 'https://script.google.com/macros/s/AKfycbwf_qQk8x8hFnLkPkSUQhxivDSDDKmAD-WMW3z_oM0-PsQf3zWHO6DNvUkm1w7r_cVB/exec', VERSION = 5;
 const BUTTONS = { ok: ['✅', 'مؤكد', '✅ مؤكد'], no: ['❌', 'ملغى', '❌ ملغى'], na: ['📵', 'لا يرد', '📵 الزبون لا يرد'], bad: ['🚫', 'وهمي', '🚫 طلب وهمي'] };
 /* a phone with an order marked FAKE is blocked: its next orders are kept in the sheet, but nobody is notified */
-const FAKE = 'وهمي', HELD = 'محجوب';
+const FAKE = 'وهمي', HELD = 'محجوب', WAITING = 'في الانتظار';
 const SECRETS = ['ECO_TOKEN', 'TG_TOKEN'], SETTINGS = ['PRICE', 'OLD_PRICE', 'PROMO', 'COD', 'PIXEL_ID', 'ECO_URL', 'TG_CHAT'];
 
 /* ───────── visitors ───────── */
@@ -27,7 +27,7 @@ const SECRETS = ['ECO_TOKEN', 'TG_TOKEN'], SETTINGS = ['PRICE', 'OLD_PRICE', 'PR
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
-    if (p.action === 'config') return json_(config_());
+    if (p.action === 'config') { const a = config_(); try { forgotten_(); } catch (err) { log_('telegram', err); } return json_(a); }
     if (p.action === 'communes') return json_(communesAnswer_(p.w));
     return json_({ ok: false, error: 'unknown' });
   } catch (err) { log_('get', err); return json_({ ok: false, error: 'server' }); }
@@ -42,10 +42,25 @@ function doPost(e) {
     if (!raw || raw.length > 6000) return json_({ ok: false, error: 'invalid', fields: [] });
     o = JSON.parse(raw);
   } catch (err) { return json_({ ok: false, error: 'invalid', fields: [] }); }
+  if (o && o.announce) { try { announce_(byKey_(sheet_(), String(o.announce))); } catch (err) { log_('telegram', err); } return json_({ ok: true }); }
   try { saved = order_(o); } catch (err) { log_('order', err); return json_({ ok: false, error: 'server' }); }
-  /* only a recorded, new order is announced; a Telegram failure never changes the customer's answer */
-  if (saved.ok && !saved.duplicate && !saved.quiet) { try { notify_(saved.orderId); } catch (err) { log_('telegram', err); } }
-  return json_(saved);
+  /* only a recorded, new order is announced; a Telegram failure never changes the customer's answer.
+     The page asks for the message itself right after it has its answer, so the customer does not wait for Telegram */
+  if (saved.ok && saved.waiting && o.later) saved.later = true;
+  else if (saved.ok && !saved.duplicate && !saved.quiet) { try { notify_(saved.orderId); } catch (err) { log_('telegram', err); } }
+  delete saved.waiting; return json_(saved);
+}
+/* sends the message of an order that still waits for it, once */
+function announce_(o) {
+  if (!o || !o.waiting) return; const c = CacheService.getScriptCache(), k = 'ann-' + o.orderId, lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return; try { if (c.get(k)) return; c.put(k, '1', 60); } finally { lock.releaseLock(); }
+  notify_(o.orderId);
+}
+/* a page that was closed before asking: the next visit sends the message */
+function forgotten_() {
+  const p = props_(), old = Object.keys(p).find(k => k.startsWith('W_') && Date.now() - Number(p[k]) > 45000); if (!old) return;
+  const sh = sheet_(), r = findRow_(sh, 'Order ID', old.slice(2)); PropertiesService.getScriptProperties().deleteProperty(old);
+  if (r) announce_({ orderId: old.slice(2), waiting: sh.getRange(r, C.Telegram).getValue() === WAITING });
 }
 
 function config_() {
@@ -81,21 +96,23 @@ function order_(o) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
   try {
-    const again = byKey_(sh, x.key); if (again) return again;
     fresh_(sh);
-    const id = newId_(sh), now = new Date(), row = [], past = history_(sh, x.phone, now);
+    /* one reading of the sheet serves every check */
+    const all = rows_(sh), again = all.find(v => v[C['Request Key'] - 1] === x.key); if (again) return saved_(again);
+    const id = newId_(all), now = new Date(), row = [], past = history_(all, x.phone, now);
     const put = (n, v) => { row[C[n] - 1] = v; };
     COLS.forEach(n => put(n, ''));
     put('Order ID', id); put('Date', Utilities.formatDate(now, ZONE, 'yyyy-MM-dd HH:mm:ss')); put('Customer Name', text_(x.name)); put('Phone', "'" + x.phone);
     put('Wilaya', text_(String(x.wilaya).padStart(2, '0') + ' ' + ((f && f.name) || x.wilayaName))); put('Commune', text_(x.commune)); put('Delivery Type', x.type === 'desk' ? DESK : HOME); put('Address', text_(x.address));
     put('Product', PRODUCT); put('Quantity', x.qty); put('Product Price', price); put('Shipping Price', ship == null ? CONFIRM_LATER : ship); put('Total', total == null ? '' : total);
-    put('Status', past.blocked ? FAKE : STATUS[0]); put('Source', text_(x.source)); put('Campaign', text_(x.campaign)); put('Notes', text_(x.notes)); put('Review', past.text); put('Telegram', past.blocked ? HELD : 'في الانتظار');
+    put('Status', past.blocked ? FAKE : STATUS[0]); put('Source', text_(x.source)); put('Campaign', text_(x.campaign)); put('Notes', text_(x.notes)); put('Review', past.text); put('Telegram', past.blocked ? HELD : WAITING);
     put('Wilaya Code', x.wilaya); put('Request Key', x.key); put('Event ID', text_(x.eventId)); put('FBP', text_(x.fbp)); put('FBC', text_(x.fbc));
-    const at = sh.getLastRow() + 1;
+    if (!past.blocked && o.later) PropertiesService.getScriptProperties().setProperty('W_' + id, String(Date.now()));
+    const at = all.length + 2;
     sh.getRange(at, 1, 1, COLS.length).setValues([row]); SpreadsheetApp.flush();
     /* read it back: the page says "recorded" only when the row is really there */
     if (sh.getRange(at, C['Order ID']).getValue() !== id) throw Error('row not written');
-    return { ok: true, orderId: id, price: price, qty: x.qty, shipping: ship, total: total, quiet: past.blocked };
+    return { ok: true, orderId: id, price: price, qty: x.qty, shipping: ship, total: total, quiet: past.blocked, waiting: !past.blocked };
   } finally { lock.releaseLock(); }
 }
 
@@ -116,22 +133,25 @@ function findRow_(sh, col, v) {
 }
 function byKey_(sh, key) {
   const r = findRow_(sh, 'Request Key', key); if (!r) return null;
-  const v = sh.getRange(r, 1, 1, COLS.length).getValues()[0], g = n => v[C[n] - 1], ship = g('Shipping Price');
-  return { ok: true, duplicate: true, orderId: g('Order ID'), price: g('Product Price'), qty: g('Quantity'), shipping: typeof ship === 'number' ? ship : null, total: g('Total') === '' ? null : g('Total'), quiet: g('Telegram') === HELD };
+  return saved_(sh.getRange(r, 1, 1, COLS.length).getValues()[0]);
 }
-function newId_(sh) {
+function saved_(v) {
+  const g = n => v[C[n] - 1], ship = g('Shipping Price');
+  return { ok: true, duplicate: true, orderId: g('Order ID'), price: g('Product Price'), qty: g('Quantity'), shipping: typeof ship === 'number' ? ship : null, total: g('Total') === '' ? null : g('Total'), quiet: g('Telegram') === HELD, waiting: g('Telegram') === WAITING };
+}
+function newId_(all) {
   const abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', day = Utilities.formatDate(new Date(), ZONE, 'yyMMdd');
   for (let i = 0; i < 20; i++) {
     const hex = Utilities.getUuid().replace(/-/g, ''); let c = '';
     for (let j = 0; j < 5; j++) c += abc[parseInt(hex.substr(j * 2, 2), 16) % abc.length];
-    const id = 'BL-' + day + '-' + c; if (!findRow_(sh, 'Order ID', id)) return id;
+    const id = 'BL-' + day + '-' + c; if (!all.some(v => v[0] === id)) return id;
   }
   throw Error('no id');
 }
 /* what this phone ordered before. A new order is still accepted: the history is only shown */
 const phone_ = v => String(v).replace(/\D/g, '').padStart(10, '0');
-function history_(sh, phone, now) {
-  const old = rows_(sh).filter(r => r[0] && phone_(r[C.Phone - 1]) === phone); if (!old.length) return { text: '', blocked: false };
+function history_(all, phone, now) {
+  const old = all.filter(r => r[0] && phone_(r[C.Phone - 1]) === phone); if (!old.length) return { text: '', blocked: false };
   const last = old[old.length - 1], today = Utilities.formatDate(now, ZONE, 'yyyy-MM-dd'), d = last[C.Date - 1], day = d instanceof Date ? Utilities.formatDate(d, ZONE, 'yyyy-MM-dd') : String(d).slice(0, 10);
   const n = STATUS.map(t => [old.filter(r => r[C.Status - 1] === t).length, t]).filter(x => x[0]).map(x => x[0] + ' ' + x[1]).join('، ');
   return { text: (day === today ? 'طلب آخر في نفس اليوم. ' : '') + 'طلبات سابقة لهذا الرقم: ' + (n || old.length) + ' (آخرها ' + last[C['Order ID'] - 1] + ')', blocked: old.some(r => r[C.Status - 1] === FAKE) };
@@ -142,7 +162,7 @@ function release_(sh, phone) {
   for (let i = all.length - 1; i >= 0; i--) {
     const v = all[i]; if (!v[0] || v[C.Status - 1] !== FAKE || phone_(v[C.Phone - 1]) !== phone) continue;
     const wake = !id && v[C.Telegram - 1] === HELD; if (wake) id = v[0];
-    sh.getRange(i + 2, C.Status).setValue(wake ? STATUS[0] : 'ملغى'); if (wake) sh.getRange(i + 2, C.Telegram).setValue('في الانتظار');
+    sh.getRange(i + 2, C.Status).setValue(wake ? STATUS[0] : 'ملغى'); if (wake) sh.getRange(i + 2, C.Telegram).setValue(WAITING);
   }
   SpreadsheetApp.flush(); return id;
 }
@@ -165,7 +185,13 @@ function eco_(path, opt) {
 const list_ = v => Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : [];
 
 /* [{id,name,home,desk}], or null when EcoTrack is not set or never answered. A fee that is missing or 0 means "not offered". */
-function fees_() { return sheetFees_() || ecoFees_(); }
+function fees_() { return ownFees_() || ecoFees_(); }
+/* kept for 10 minutes; an edit of the prices tab clears it at once */
+function ownFees_() {
+  const c = CacheService.getScriptCache(), hit = c.get('own-fees'); if (hit) return JSON.parse(hit);
+  const f = sheetFees_(); c.put('own-fees', JSON.stringify(f), 600); return f;
+}
+function onEdit(e) { if (e && e.range && e.range.getSheet().getName() === FEES_TAB) CacheService.getScriptCache().remove('own-fees'); }
 /* the owner's own list comes first; while it is empty the prices come from EcoTrack */
 function sheetFees_() {
   const fee = v => { const t = String(v == null ? '' : v).replace(/دج|\s/g, ''); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
@@ -218,7 +244,7 @@ function notify_(id) {
     if (moved) { msg.chat_id = String(moved); PropertiesService.getScriptProperties().setProperty('TG_CHAT', msg.chat_id); a = tg_('sendMessage', msg); }
     ok = !!(a && a.ok);
   } catch (err) { log_('telegram', Error('network')); }
-  cell.setValue(ok ? 'أُرسل' : 'فشل');
+  cell.setValue(ok ? 'أُرسل' : 'فشل'); if (p['W_' + id]) PropertiesService.getScriptProperties().deleteProperty('W_' + id);
   if (ok && p.TG_HOOK_ON !== '1') { try { hookOn_(); } catch (err) { log_('hook', Error('network')); } }
   return ok;
 }
@@ -279,7 +305,8 @@ function onOpen() {
     .addItem('إعادة إشعارات Telegram الفاشلة', 'retryTelegram')
     .addItem('رفع الحظر عن رقم الطلب المحدد', 'unblockSelected').addToUi();
 }
-function book_() { const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID'); return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet(); }
+let BOOK_; /* opened once per run */
+function book_() { if (BOOK_) return BOOK_; const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID'); return BOOK_ = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet(); }
 function sheet_() {
   const ss = book_();
   return ss.getSheetByName(TAB) || makeSheet_(ss);
