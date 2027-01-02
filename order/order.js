@@ -128,9 +128,9 @@ send.onclick = async () => {
 const CALLERS = ['0676027208', '0663405085'];
 function done(r) {
   const d = $('done'); document.querySelector('.ogrid').hidden = $('pricebox').hidden = true; d.hidden = false;
-  d.innerHTML = '<svg viewBox="0 0 88 88" aria-hidden="true"><path d="M44 3l36 20.5v41L44 85 8 64.5v-41z" fill="#f4ae1a"/><path d="M29 45l11 11 21-24" fill="none" stroke="#141a3c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>سُجّل طلبك</h2><p class="wish">نتمنى لك التوفيق والتميز، زبوننا الكريم</p><p class="id"></p><p class="t">سنتصل بك من أحد هذين الرقمين لتأكيد طلبيتك:</p><p class="tels">' + CALLERS.map((n, i) => `<a class="hl${i ? ' b' : ''}" href="tel:${n}" dir="ltr">${n.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4')}</a>`).join('<span>أو</span>') + '</p><button class="btn" type="button">تسجيل طلب آخر</button>';
+  d.innerHTML = '<svg viewBox="0 0 88 88" aria-hidden="true"><path d="M44 3l36 20.5v41L44 85 8 64.5v-41z" fill="#f4ae1a"/><path d="M29 45l11 11 21-24" fill="none" stroke="#141a3c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>سُجّل طلبك</h2><p class="wish">نتمنى لك التوفيق والتميز، زبوننا الكريم</p><p class="id"></p><p class="t">سنتصل بك من أحد هذين الرقمين لتأكيد طلبيتك:</p><p class="tels">' + CALLERS.map((n, i) => `<a class="hl${i ? ' b' : ''}" href="tel:${n}" dir="ltr">${n.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4')}</a>`).join('<span>أو</span>') + '</p>';
   d.querySelector('.id').textContent = r.orderId;
-  d.querySelector('button').onclick = () => { d.hidden = true; document.querySelector('.ogrid').hidden = $('pricebox').hidden = false; form.reset(); mem = null; store.set('bee-req', null); communes(); show(); sum(); };
+  form.reset(); mem = null; store.set('bee-req', null);
   $('ordersub').hidden = true; d.focus(); d.scrollIntoView({ block: 'center' });
 }
 
