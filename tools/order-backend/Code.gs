@@ -16,7 +16,7 @@ const COLORS = { 'جديد': '#fff2cc', 'مؤكد': '#cfe2ff', 'لا يرد': '#
 const FEES_TAB = 'أسعار التوصيل', FEES_COLS = ['رقم الولاية', 'الولاية', 'إلى المنزل', 'إلى المكتب'];
 const WILAYAS = 'أدرار، الشلف، الأغواط، أم البواقي، باتنة، بجاية، بسكرة، بشار، البليدة، البويرة، تمنراست، تبسة، تلمسان، تيارت، تيزي وزو، الجزائر، الجلفة، جيجل، سطيف، سعيدة، سكيكدة، سيدي بلعباس، عنابة، قالمة، قسنطينة، المدية، مستغانم، المسيلة، معسكر، ورقلة، وهران، البيض، إليزي، برج بوعريريج، بومرداس، الطارف، تندوف، تيسمسيلت، الوادي، خنشلة، سوق أهراس، تيبازة، ميلة، عين الدفلى، النعامة، عين تموشنت، غرداية، غليزان، تيميمون، برج باجي مختار، أولاد جلال، بني عباس، عين صالح، عين قزام، تقرت، جانت، المغير، المنيعة، أفلو، الأبيض سيدي الشيخ، العريشة، القنطرة، بريكة، بوسعادة، بير العاتر، قصر البخاري، قصر الشلالة، عين وسارة، مسعد'.split('، ');
 /* this web app's own public address: Telegram calls it when a button under an order is pressed */
-const WEB_APP = 'https://script.google.com/macros/s/AKfycbwf_qQk8x8hFnLkPkSUQhxivDSDDKmAD-WMW3z_oM0-PsQf3zWHO6DNvUkm1w7r_cVB/exec', VERSION = 3;
+const WEB_APP = 'https://script.google.com/macros/s/AKfycbwf_qQk8x8hFnLkPkSUQhxivDSDDKmAD-WMW3z_oM0-PsQf3zWHO6DNvUkm1w7r_cVB/exec', VERSION = 4;
 const BUTTONS = { ok: ['✅', 'مؤكد', '✅ مؤكد'], no: ['❌', 'ملغى', '❌ ملغى'], na: ['📵', 'لا يرد', '📵 الزبون لا يرد'], bad: ['🚫', 'وهمي', '🚫 طلب وهمي'] };
 /* a phone with an order marked FAKE is blocked: its next orders are kept in the sheet, but nobody is notified */
 const FAKE = 'وهمي', HELD = 'محجوب';
@@ -225,6 +225,8 @@ function notify_(id) {
 function orderText_(sh, r) {
   const v = sh.getRange(r, 1, 1, COLS.length).getValues()[0], g = n => v[C[n] - 1], da = n => typeof n === 'number' ? n + ' دج' : CONFIRM_LATER;
   const lines = ['🐝 طلب جديد', g('Order ID'), '', 'الاسم: ' + g('Customer Name'), 'الهاتف: ' + g('Phone'), 'الولاية: ' + g('Wilaya'), 'البلدية: ' + g('Commune'), 'التوصيل: ' + g('Delivery Type')];
+  /* Telegram turns an international number into a link that offers to call; it must stay free of any hidden mark */
+  const tel = phone_(g('Phone')); if (/^0[567]\d{8}$/.test(tel)) lines.splice(5, 0, '📞 +213' + tel.slice(1));
   if (g('Address')) lines.push('العنوان: ' + g('Address'));
   lines.push('', 'المنتج: ' + g('Product') + ' × ' + g('Quantity'), 'سعر المنتج: ' + da(g('Product Price')), 'التوصيل: ' + da(g('Shipping Price')), 'المجموع: ' + da(g('Total')));
   if (g('Notes')) lines.push('', 'ملاحظات: ' + g('Notes')); if (g('Review')) lines.push('', (/ملغى|مرتجع|لا يرد|وهمي|نفس اليوم/.test(g('Review')) ? '⚠️ ' : 'ℹ️ ') + g('Review'));

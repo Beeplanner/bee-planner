@@ -61,7 +61,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     'order is written, with server-side totals, then announced'() {
       const g = gas(); g.S.props = { ...FULL }; const r = g.post(order()), [w] = g.rows();
       assert.ok(r.ok); assert.match(r.orderId, /^BL-\d{6}-\w{5}$/); assert.equal(r.total, 3000); assert.equal(w['Order ID'], r.orderId); assert.equal(w.Phone, '0550000001'); assert.equal(w.Total, 3000); assert.equal(w.Status, 'جديد'); assert.equal(w.Source, 'facebook');
-      assert.equal(g.S.tg.length, 1); for (const x of [r.orderId, 'أمينة', '0550000001', 'Alger', 'Hydra', '× 1', '2500', '500', '3000']) assert.ok(g.S.tg[0].text.includes(x), x); assert.equal(w.Telegram, 'أُرسل'); assert.equal(g.S.parcels.length, 0);
+      assert.equal(g.S.tg.length, 1); assert.ok(g.S.tg[0].text.includes('الهاتف: 0550000001\n📞 +213550000001\nالولاية')); for (const x of [r.orderId, 'أمينة', '0550000001', 'Alger', 'Hydra', '× 1', '2500', '500', '3000']) assert.ok(g.S.tg[0].text.includes(x), x); assert.equal(w.Telegram, 'أُرسل'); assert.equal(g.S.parcels.length, 0);
     },
     'the same request twice gives one row and one message'() { const g = gas(); g.S.props = { ...FULL }; const o = order(), a = g.post(o), b = g.post(o); assert.equal(b.orderId, a.orderId); assert.ok(b.duplicate); assert.equal(b.total, 3000); assert.equal(g.rows().length, 1); assert.equal(g.S.tg.length, 1); },
     'a real second order is accepted and marked'() { const g = gas(); g.S.props = { ...FULL }; const a = g.post(order()); assert.ok(g.post(order()).ok); assert.equal(g.rows().length, 2); assert.ok(g.rows()[1].Review.includes(a.orderId)); },
@@ -107,7 +107,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     },
     'fake: the phone is blocked quietly, and the block can be lifted'() {
       const mk = () => { const g = gas(); g.S.props = { ...FULL }; const id = g.post(order()).orderId, word = g.S.hook.split('tg=')[1]; let n = 0; return { g, id, press: (k, i = id) => { g.S.calls.length = 0; g.ctx.doPost({ parameter: { tg: word }, postData: { contents: JSON.stringify({ update_id: ++n, callback_query: { id: 'c', from: { first_name: 'x' }, data: k + '|' + i, message: { message_id: 5, chat: { id: 777 } } } }) } }); return g.S.calls[0][1].text; } }; };
-      let { g, press } = mk(); assert.match(press('bad'), /حُظر/); assert.equal(g.rows()[0].Status, 'وهمي'); assert.equal(g.S.props.SHEET_V, '3');
+      let { g, press } = mk(); assert.match(press('bad'), /حُظر/); assert.equal(g.rows()[0].Status, 'وهمي'); assert.equal(g.S.props.SHEET_V, '4');
       const o = order(), a = g.post(o); assert.ok(a.ok && a.orderId && a.quiet); assert.ok(g.post(o).quiet); g.post(order()); assert.equal(g.rows().length, 3); assert.equal(g.rows()[1].Status, 'وهمي'); assert.equal(g.rows()[1].Telegram, 'محجوب'); assert.equal(g.S.tg.length, 1);
       assert.equal(g.post(order({ phone: '0660000002' })).quiet, false); assert.equal(g.S.tg.length, 2); g.ctx.retryTelegram(); assert.equal(g.S.tg.length, 2);
       g.S.sel = [3, 1]; g.S.no = true; g.ctx.unblockSelected(); assert.equal(g.rows()[2].Status, 'وهمي'); g.S.no = false; g.ctx.unblockSelected(); assert.deepEqual(g.rows().map(r => r.Status), ['ملغى', 'ملغى', 'جديد', 'جديد']); assert.equal(g.S.tg.length, 3); assert.ok(g.S.tg[2].text.includes(g.rows()[2]['Order ID'])); assert.equal(g.rows()[2].Telegram, 'أُرسل'); g.ctx.retryTelegram(); assert.equal(g.S.tg.length, 3); g.ctx.unblockSelected(); assert.match(g.S.alerts.at(-1), /غير محظور/); assert.equal(g.post(order()).quiet, false);
