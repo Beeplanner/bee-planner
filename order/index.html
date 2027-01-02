@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bee Language</title>
+<!-- The order page moved to its own project (Beeplanner/bee-language). Old links and ads arrive here and are sent on. -->
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), h = '';
+  // the new page cannot see which site the visitor came from, so it is passed along
+  try { h = new URL(document.referrer).hostname; } catch (e) {}
+  if (h && h !== location.hostname && !q.has('utm_source') && !q.has('fbclid')) q.set('utm_source', h);
+  q = q.toString();
+  location.replace('/bee-language/' + (q ? '?' + q : '') + location.hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=/bee-language/"></noscript>
+<link rel="canonical" href="https://beeplanner.github.io/bee-language/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="اللغات في الجيب! طوّر رصيدك اللغوي خطوة بخطوة">
+<meta property="og:description" content="الإنجليزية والفرنسية للبكالوريا: تطبيق يرافقك كل يوم.">
+<meta property="og:url" content="https://beeplanner.github.io/bee-language/">
+<meta property="og:image" content="https://beeplanner.github.io/bee-language/og.jpg">
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;background:#0a0d2c;font:1.1rem sans-serif}a{color:#ffc43d}</style>
+</head>
+<body><a href="/bee-language/">افتح صفحة Bee Language</a></body>
+</html>
