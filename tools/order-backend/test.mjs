@@ -5,7 +5,7 @@ import vm from 'vm'; import fs from 'fs'; import crypto from 'crypto'; import as
 const ECO = { wilayas: [[9, 'Blida'], [16, 'Alger'], [33, 'Illizi']], fees: { 9: [450, 300], 16: [500, 350], 33: [1200, 0] }, communes: { 9: [['Blida', 1], ['Boufarik', 0]], 16: [['Alger Centre', 1], ['Hydra', 0]], 33: [['Illizi', 0]] } };
 
 export function gas() {
-  const S = { tabs: {}, props: {}, cache: new Map(), tg: [], alerts: [], logs: [], parcels: [] };
+  const S = { tabs: {}, props: {}, cache: new Map(), tg: [], alerts: [], calls: [], logs: [], parcels: [] };
   const norm = v => typeof v === 'string' ? (v[0] === "'" ? v.slice(1) : /^[=+]/.test(v) ? { formula: v } : v) : v;
   const range = (s, r, c, n = 1, m = 1) => ({
     getValues: () => Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_, j) => (s.d[r - 1 + i] || [])[c - 1 + j] ?? '')),
@@ -38,11 +38,13 @@ export function gas() {
     CacheService: { getScriptCache: () => ({ get: k => S.cache.get(k) ?? null, put(k, v) { S.cache.set(k, v); }, remove(k) { S.cache.delete(k); } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => !S.locked, releaseLock() {} }) },
     SpreadsheetApp: { getUi: () => ui, getActiveSpreadsheet: () => book, openById: () => book, getActiveSheet: () => S.tabs['الطلبات'], flush() {}, newDataValidation: () => ({ requireValueInList() { return this; }, build() {} }), newConditionalFormatRule: () => ({ whenTextEqualTo(t) { this.t = t; return this; }, setBackground(c) { this.c = c; return this; }, setRanges() { return this; }, build() { return [this.t, this.c]; } }) },
+    HtmlService: { createHtmlOutput: t => ({ html: t }) },
     ContentService: { MimeType: {}, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
     Utilities: { getUuid: () => crypto.randomUUID(), formatDate(d, z, f) { const s = new Date(+d + 36e5).toISOString(); return f.replace('yyyy', s.slice(0, 4)).replace('yy', s.slice(2, 4)).replace('MM', s.slice(5, 7)).replace('dd', s.slice(8, 10)).replace('HH', s.slice(11, 13)).replace('mm', s.slice(14, 16)).replace('ss', s.slice(17, 19)); } },
     UrlFetchApp: { fetch(u, o = {}) {
       if (!u.startsWith('https://api.telegram.org/')) return eco(new URL(u), o);
       if (S.tgDown) throw Error('DNS error: ' + u); if (S.tgRefuse) return res(400, { ok: false, description: 'chat not found' });
+      const m = u.split('/').pop(); S.calls.push([m, JSON.parse(o.payload)]); if (m === 'setWebhook') S.hook = JSON.parse(o.payload).url; if (m === 'deleteWebhook') S.hook = ''; if (!['getUpdates', 'sendMessage'].includes(m)) return res(200, { ok: true, result: true }); if (m === 'sendMessage' && S.moved && JSON.parse(o.payload).chat_id !== S.moved) return res(400, { ok: false, parameters: { migrate_to_chat_id: Number(S.moved) } });
       if (u.endsWith('/getUpdates')) return res(200, { ok: true, result: S.updates || [] }); S.tg.push(JSON.parse(o.payload)); return res(200, { ok: true }); } }
   };
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('./Code.gs', import.meta.url), 'utf8'), ctx);
@@ -78,12 +80,26 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const g = gas(); g.S.props = { ...FULL }; g.ctx.feesSheet_(); const t = g.S.tabs['أسعار التوصيل'].d; assert.equal(t.length, 70); assert.equal(t[16][1], 'الجزائر'); assert.equal(g.get({ action: 'config' }).shipping.length, 3);
       t[16][2] = 600; t[16][3] = '400 دج'; t[9][2] = 0; t[33][2] = 'غير متاح'; const s = g.get({ action: 'config' }).shipping; assert.deepEqual(s, [{ id: 9, name: 'البليدة', home: 0, desk: null }, { id: 16, name: 'الجزائر', home: 600, desk: 400 }]);
       const r = g.post(order({ quote: { price: 2500, shipping: 600, total: 3100 } })); assert.equal(r.total, 3100); assert.equal(g.rows()[0].Wilaya, '16 الجزائر'); assert.equal(g.post(order()).error, 'price_changed'); assert.ok(g.post(order({ wilaya: 33, commune: 'Illizi' })).fields.includes('wilaya'));
-      assert.equal(g.S.tabs['الطلبات'].rules.length, 7); assert.ok(g.S.tabs['الطلبات'].rules.every(x => x[1]));
+      assert.equal(g.S.tabs['الطلبات'].rules.length, 8); assert.ok(g.S.tabs['الطلبات'].rules.every(x => x[1]));
     },
     'Telegram is linked from one button, and the token stays hidden'() {
-      const g = gas(); assert.match(g.ctx.findChat('').msg, /الصق/); assert.match(g.ctx.findChat(' 123456:tg-test ').msg, /أرسل له/); g.S.updates = [{ message: { chat: { id: 777, first_name: 'أمينة' } } }]; const f = g.ctx.findChat(''); assert.equal(f.id, '777'); assert.match(f.msg, /أمينة/); assert.equal(g.S.props.TG_CHAT, undefined);
+      const g = gas(); assert.match(g.ctx.findChat('').msg, /الصق/); assert.match(g.ctx.findChat(' 123456:tg-test ').msg, /اكتب الآن/); g.S.updates = [{ message: { chat: { id: 777, first_name: 'أمينة' } } }]; const f = g.ctx.findChat(''); assert.equal(f.id, '777'); assert.match(f.msg, /أمينة/); assert.equal(g.S.props.TG_CHAT, undefined);
       assert.match(g.ctx.useChat('777'), /^وصلت/); assert.equal(g.S.tg[0].chat_id, '777'); assert.throws(() => g.ctx.useChat('x')); assert.ok(!JSON.stringify(g.ctx.readSettings()).includes('tg-test')); g.ctx.saveSettings({ PRICE: '2100', TG_CHAT: '777' }); assert.equal(g.S.props.TG_TOKEN, '123456:tg-test');
     },
+    'buttons: the agent sets the status from Telegram, and nobody else can'() {
+      const g = gas(); g.S.props = { ...FULL }; const id = g.post(order()).orderId; assert.ok(g.S.hook.startsWith('https://script.google.com/macros/s/') && g.S.hook.includes('/exec?tg=')); assert.equal(g.S.props.TG_HOOK_ON, '1');
+      const word = g.S.hook.split('tg=')[1]; assert.ok(word.length >= 60); assert.deepEqual(g.S.tg[0].reply_markup.inline_keyboard.flat().map(b => b.callback_data), ['ok|' + id, 'no|' + id, 'na|' + id]); assert.ok(g.S.tg[0].reply_markup.inline_keyboard.flat().every(b => Buffer.byteLength(b.callback_data) <= 64));
+      let n = 0; const press = (k, o = {}) => { g.S.calls.length = 0; const a = g.ctx.doPost({ parameter: { tg: o.word ?? word }, postData: { contents: JSON.stringify({ update_id: o.u ?? ++n, callback_query: { id: 'c', from: { first_name: 'أحمد' }, data: o.data ?? k + '|' + id, message: { message_id: 5, chat: { id: o.chat ?? 777 } } } }) } }); assert.equal(a.html, 'ok'); return g.S.calls; }, row = () => g.rows()[0];
+      assert.equal(press('ok', { word: 'x' }).length, 0); assert.equal(row().Status, 'جديد'); assert.equal(press('ok', { chat: 5 }).length, 1); assert.equal(row().Status, 'جديد'); press('', { data: 'ok|BL-000000-XXXXX' }); press('', { data: '=1' }); assert.equal(row().Status, 'جديد');
+      let c = press('na'); assert.equal(row().Status, 'لا يرد'); assert.match(row()['Follow-up'], /^لا يرد ×1 · أحمد · \d\d\/\d\d \d\d:\d\d$/); assert.equal(c[1][0], 'editMessageText'); assert.ok(c[1][1].text.includes('📵 لا يرد ×1') && c[1][1].text.includes('0550000001')); press('na'); assert.match(row()['Follow-up'], /×1/); g.S.cache.delete('na-' + id); press('na'); assert.match(row()['Follow-up'], /×2/);
+      const last = n; press('ok'); assert.equal(row().Status, 'مؤكد'); press('na', { u: last }); assert.equal(row().Status, 'مؤكد'); press('no'); assert.equal(row().Status, 'ملغى'); press('ok'); g.S.sel = [2, 1]; g.ctx.sendSelected(); assert.equal(row().Status, 'أُرسل للتوصيل'); c = press('no'); assert.equal(row().Status, 'أُرسل للتوصيل'); assert.equal(c[0][1].show_alert, true); assert.equal(c.length, 1);
+      g.S.locked = true; c = press('ok'); assert.match(c[0][1].text, /مشغول/); g.S.locked = false; assert.ok(!JSON.stringify([g.get({ action: 'config' }), g.ctx.readSettings()]).includes(word)); assert.ok(!g.S.logs.join().includes(word));
+    },
+    'group: linked again after the buttons, and a moved group is followed'() {
+      const g = gas(); g.S.props = { ...FULL, TG_HOOK_ON: '1' }; g.S.updates = [{ message: { chat: { id: 777, first_name: 'x' } } }, { my_chat_member: { chat: { id: -55, title: 'طلبات Bee' } } }]; const f = g.ctx.findChat(''); assert.equal(g.S.hook, ''); assert.equal(f.id, '-55'); assert.match(f.msg, /طلبات Bee/); g.ctx.useChat(f.id); assert.ok(g.S.hook); assert.equal(g.S.tg.at(-1).reply_markup.inline_keyboard[0][0].callback_data, 'test');
+      g.S.moved = '-10055'; g.post(order()); assert.equal(g.S.props.TG_CHAT, '-10055'); assert.equal(g.rows()[0].Telegram, 'أُرسل');
+    },
+    'a sheet from the first version gets the new column and status'() { const g = gas(); g.S.props = { ...FULL }; g.post(order()); const t = g.S.tabs['الطلبات']; t.d[0].length = 25; t.rules = []; g.ctx.style_(t); assert.equal(t.d[0][25], 'Follow-up'); assert.equal(t.rules.length, 8); assert.equal(g.rows()[0].FBC, ''); },
     'no price: closed'() { const g = gas(); assert.equal(g.post(order()).error, 'closed'); },
     'shipments: only confirmed rows, once, after approval'() {
       const g = gas(); g.S.props = { ...FULL }; const a = g.post(order()); g.S.sel = [2, 1]; g.ctx.sendSelected(); assert.equal(g.S.parcels.length, 0); g.set(0, 'Status', 'مؤكد'); g.S.no = true; g.ctx.sendSelected(); assert.equal(g.S.parcels.length, 0); g.S.no = false; g.ctx.sendSelected();

@@ -7,14 +7,17 @@
  */
 const TAB = 'الطلبات', PRODUCT = 'Bee Language', ZONE = 'Africa/Algiers';
 const COLS = ['Order ID', 'Date', 'Customer Name', 'Phone', 'Wilaya', 'Commune', 'Delivery Type', 'Address', 'Product', 'Quantity', 'Product Price', 'Shipping Price', 'Total', 'Status', 'Tracking Number', 'Source',
-  'Campaign', 'Notes', 'Review', 'Telegram', 'Wilaya Code', 'Request Key', 'Event ID', 'FBP', 'FBC'];
+  'Campaign', 'Notes', 'Review', 'Telegram', 'Wilaya Code', 'Request Key', 'Event ID', 'FBP', 'FBC', 'Follow-up'];
 const C = COLS.reduce((o, n, i) => { o[n] = i + 1; return o; }, {});
-const STATUS = ['جديد', 'مؤكد', 'أُرسل للتوصيل', 'تم التسليم', 'مرتجع', 'ملغى', 'تحقق يدوياً'];
+const STATUS = ['جديد', 'مؤكد', 'لا يرد', 'أُرسل للتوصيل', 'تم التسليم', 'مرتجع', 'ملغى', 'تحقق يدوياً'];
 const HOME = 'إلى المنزل', DESK = 'إلى المكتب', CONFIRM_LATER = 'يُؤكَّد هاتفياً';
-const COLORS = { 'جديد': '#fff2cc', 'مؤكد': '#cfe2ff', 'أُرسل للتوصيل': '#e3d7ff', 'تم التسليم': '#d3f2dc', 'مرتجع': '#ffe0cc', 'ملغى': '#e6e6e6', 'تحقق يدوياً': '#ffc9c9' };
+const COLORS = { 'جديد': '#fff2cc', 'مؤكد': '#cfe2ff', 'لا يرد': '#ffd9ec', 'أُرسل للتوصيل': '#e3d7ff', 'تم التسليم': '#d3f2dc', 'مرتجع': '#ffe0cc', 'ملغى': '#e6e6e6', 'تحقق يدوياً': '#ffc9c9' };
 /* the delivery prices the owner types; an empty cell means "not offered", 0 means free */
 const FEES_TAB = 'أسعار التوصيل', FEES_COLS = ['رقم الولاية', 'الولاية', 'إلى المنزل', 'إلى المكتب'];
 const WILAYAS = 'أدرار، الشلف، الأغواط، أم البواقي، باتنة، بجاية، بسكرة، بشار، البليدة، البويرة، تمنراست، تبسة، تلمسان، تيارت، تيزي وزو، الجزائر، الجلفة، جيجل، سطيف، سعيدة، سكيكدة، سيدي بلعباس، عنابة، قالمة، قسنطينة، المدية، مستغانم، المسيلة، معسكر، ورقلة، وهران، البيض، إليزي، برج بوعريريج، بومرداس، الطارف، تندوف، تيسمسيلت، الوادي، خنشلة، سوق أهراس، تيبازة، ميلة، عين الدفلى، النعامة، عين تموشنت، غرداية، غليزان، تيميمون، برج باجي مختار، أولاد جلال، بني عباس، عين صالح، عين قزام، تقرت، جانت، المغير، المنيعة، أفلو، الأبيض سيدي الشيخ، العريشة، القنطرة، بريكة، بوسعادة، بير العاتر، قصر البخاري، قصر الشلالة، عين وسارة، مسعد'.split('، ');
+/* this web app's own public address: Telegram calls it when a button under an order is pressed */
+const WEB_APP = 'https://script.google.com/macros/s/AKfycbwf_qQk8x8hFnLkPkSUQhxivDSDDKmAD-WMW3z_oM0-PsQf3zWHO6DNvUkm1w7r_cVB/exec', VERSION = 2;
+const BUTTONS = { ok: ['✅', 'مؤكد', '✅ مؤكد'], no: ['❌', 'ملغى', '❌ ملغى'], na: ['📵', 'لا يرد', '📵 الزبون لا يرد'] };
 const SECRETS = ['ECO_TOKEN', 'TG_TOKEN'], SETTINGS = ['PRICE', 'OLD_PRICE', 'PROMO', 'COD', 'PIXEL_ID', 'ECO_URL', 'TG_CHAT'];
 
 /* ───────── visitors ───────── */
@@ -29,6 +32,8 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  /* Telegram needs a plain 200 answer; only an HTML output gives one without a redirect */
+  if (e && e.parameter && e.parameter.tg != null) { try { pressed_(e); } catch (err) { log_('button', err); } return HtmlService.createHtmlOutput('ok'); }
   let o, saved;
   try {
     const raw = (e && e.postData && e.postData.contents) || '';
@@ -43,7 +48,7 @@ function doPost(e) {
 
 function config_() {
   const p = props_(), price = num_(p.PRICE);
-  return { ok: true, price: price, oldPrice: num_(p.OLD_PRICE), promo: p.PROMO || '', cod: p.COD === '1', pixelId: p.PIXEL_ID || '', shipping: fees_() };
+  return { ok: true, v: VERSION, price: price, oldPrice: num_(p.OLD_PRICE), promo: p.PROMO || '', cod: p.COD === '1', pixelId: p.PIXEL_ID || '', shipping: fees_() };
 }
 
 /* ───────── recording an order ───────── */
@@ -186,13 +191,59 @@ function tg_(method, payload) {
 function notify_(id) {
   const sh = sheet_(), r = findRow_(sh, 'Order ID', id), p = props_(); if (!r) return false;
   const cell = sh.getRange(r, C.Telegram); if (!p.TG_TOKEN || !p.TG_CHAT) { cell.setValue('غير مضبوط'); return false; }
+  const msg = { chat_id: p.TG_CHAT, text: orderText_(sh, r), reply_markup: keys_(id) };
+  let ok = false;
+  try {
+    let a = tg_('sendMessage', msg); const moved = a && !a.ok && a.parameters && a.parameters.migrate_to_chat_id;
+    /* Telegram gives a growing group a new number once */
+    if (moved) { msg.chat_id = String(moved); PropertiesService.getScriptProperties().setProperty('TG_CHAT', msg.chat_id); a = tg_('sendMessage', msg); }
+    ok = !!(a && a.ok);
+  } catch (err) { log_('telegram', Error('network')); }
+  cell.setValue(ok ? 'أُرسل' : 'فشل');
+  if (ok && p.TG_HOOK_ON !== '1') { try { hookOn_(); } catch (err) { log_('hook', Error('network')); } }
+  return ok;
+}
+function orderText_(sh, r) {
   const v = sh.getRange(r, 1, 1, COLS.length).getValues()[0], g = n => v[C[n] - 1], da = n => typeof n === 'number' ? n + ' دج' : CONFIRM_LATER;
   const lines = ['🐝 طلب جديد', g('Order ID'), '', 'الاسم: ' + g('Customer Name'), 'الهاتف: ' + g('Phone'), 'الولاية: ' + g('Wilaya'), 'البلدية: ' + g('Commune'), 'التوصيل: ' + g('Delivery Type')];
   if (g('Address')) lines.push('العنوان: ' + g('Address'));
   lines.push('', 'المنتج: ' + g('Product') + ' × ' + g('Quantity'), 'سعر المنتج: ' + da(g('Product Price')), 'التوصيل: ' + da(g('Shipping Price')), 'المجموع: ' + da(g('Total')));
   if (g('Notes')) lines.push('', 'ملاحظات: ' + g('Notes')); if (g('Review')) lines.push('⚠️ ' + g('Review'));
-  let ok = false; try { const a = tg_('sendMessage', { chat_id: p.TG_CHAT, text: lines.join('\n') }); ok = !!(a && a.ok); } catch (err) { log_('telegram', Error('network')); }
-  cell.setValue(ok ? 'أُرسل' : 'فشل'); return ok;
+  const b = Object.values(BUTTONS).find(x => x[1] === g('Status')); if (b && g('Follow-up')) lines.push('', b[0] + ' ' + g('Follow-up'));
+  return lines.join('\n');
+}
+function keys_(id) { const k = n => ({ text: BUTTONS[n][2], callback_data: n + '|' + id }); return { inline_keyboard: [[k('ok'), k('no')], [k('na')]] }; }
+
+/* Telegram sends button presses to this web app, with a random word that only Telegram knows */
+function hookOn_() {
+  const st = PropertiesService.getScriptProperties(); let w = st.getProperty('TG_HOOK'); if (!w) { w = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); st.setProperty('TG_HOOK', w); }
+  const a = tg_('setWebhook', { url: WEB_APP + '?tg=' + w, allowed_updates: ['callback_query'], max_connections: 5 }), ok = !!(a && a.ok);
+  ok ? st.setProperty('TG_HOOK_ON', '1') : st.deleteProperty('TG_HOOK_ON'); return ok;
+}
+function pressed_(e) {
+  const p = props_(); if (!p.TG_HOOK || e.parameter.tg !== p.TG_HOOK) return;
+  const u = JSON.parse(e.postData.contents), q = u.callback_query; if (!q || !q.message) return;
+  const say = (t, big) => tg_('answerCallbackQuery', { callback_query_id: q.id, text: t, show_alert: !!big });
+  if (String(q.message.chat.id) !== p.TG_CHAT) return say('هذه المحادثة غير مربوطة بالطلبات.', true);
+  const at = { chat_id: q.message.chat.id, message_id: q.message.message_id };
+  if (q.data === 'test') { say('الأزرار تعمل ✅'); return tg_('editMessageText', Object.assign(at, { text: '🐝 تجربة ناجحة: الإشعارات والأزرار تعمل ✅' })); }
+  const m = String(q.data || '').match(/^(ok|no|na)\|(BL-\d{6}-\w{5})$/); if (!m) return say('زر غير معروف.');
+  const c = CacheService.getScriptCache(), seen = 'tg-' + u.update_id; if (c.get(seen)) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) return say('النظام مشغول، اضغط مرة أخرى.', true);
+  let text, done;
+  try {
+    const sh = sheet_(), r = findRow_(sh, 'Order ID', m[2]); if (!r) return say('لم أجد هذا الطلب في الجدول.', true);
+    const now = sh.getRange(r, C.Status).getValue(), b = BUTTONS[m[1]];
+    /* after the parcel exists, only the owner changes the status, in the sheet */
+    if (now !== STATUS[0] && !Object.values(BUTTONS).some(x => x[1] === now)) return say('حالة الطلب الآن «' + now + '»، ولا تتغيّر من هنا.', true);
+    const cell = sh.getRange(r, C['Follow-up']), old = String(cell.getValue()), who = [q.from.first_name, q.from.last_name].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 40);
+    /* unanswered calls are counted; a double tap within a minute is one call */
+    let n = Number((old.match(/^لا يرد ×(\d+)/) || [])[1] || 0); if (m[1] === 'na' && !c.get('na-' + m[2])) { n++; c.put('na-' + m[2], '1', 60); }
+    sh.getRange(r, C.Status).setValue(b[1]); cell.setValue((m[1] === 'na' ? 'لا يرد ×' + n : b[1]) + ' · ' + who + ' · ' + Utilities.formatDate(new Date(), ZONE, 'dd/MM HH:mm')); SpreadsheetApp.flush();
+    if (sh.getRange(r, C.Status).getValue() !== b[1]) throw Error('status not written');
+    c.put(seen, '1', 21600); text = orderText_(sh, r); done = b[0] + ' ' + b[1] + (m[1] === 'na' ? ' ×' + n : '') + ' — سُجّل في الجدول';
+  } catch (err) { log_('button', err); return say('لم تُسجَّل الحالة. اضغط مرة أخرى.', true); } finally { lock.releaseLock(); }
+  say(done); tg_('editMessageText', Object.assign(at, { text: text, reply_markup: keys_(m[2]) }));
 }
 
 /* ───────── the owner's menu ───────── */
@@ -210,10 +261,14 @@ function sheet_() {
 function makeSheet_(ss) {
   const sh = ss.insertSheet(TAB); sh.setRightToLeft(true); sh.setFrozenRows(1);
   sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#141a3c').setFontColor('#ffffff');
+  return style_(sh);
+}
+function style_(sh) {
+  sh.getRange(1, C['Follow-up']).setValue('Follow-up').setFontWeight('bold').setBackground('#141a3c').setFontColor('#ffffff');
   sh.getRange(2, C.Status, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS, true).build());
   const col = sh.getRange(2, C.Status, sh.getMaxRows() - 1, 1);
   sh.setConditionalFormatRules(STATUS.map(t => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(t).setBackground(COLORS[t]).setRanges([col]).build()));
-  sh.hideColumns(C['Wilaya Code'], COLS.length - C['Wilaya Code'] + 1);
+  sh.hideColumns(C['Wilaya Code'], C.FBC - C['Wilaya Code'] + 1);
   return sh;
 }
 function feesSheet_() {
@@ -224,7 +279,7 @@ function feesSheet_() {
   return sh;
 }
 function openSettings() {
-  PropertiesService.getScriptProperties().setProperty('SHEET_ID', SpreadsheetApp.getActiveSpreadsheet().getId()); feesSheet_(); sheet_();
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', SpreadsheetApp.getActiveSpreadsheet().getId()); feesSheet_(); style_(sheet_());
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(FORM_).setWidth(480).setHeight(640), 'إعدادات Bee Language');
 }
 /* the secrets themselves never go back to the screen, only whether they are set */
@@ -238,6 +293,7 @@ function saveSettings(o) {
   if (url !== (st.getProperty('ECO_URL') || '') && !v('ECO_TOKEN')) st.deleteProperty('ECO_TOKEN');
   SETTINGS.forEach(k => { const x = k === 'ECO_URL' ? url : v(k); x ? st.setProperty(k, x) : st.deleteProperty(k); });
   SECRETS.forEach(k => { if (v(k)) st.setProperty(k, v(k)); });
+  if (v('TG_TOKEN')) st.deleteProperty('TG_HOOK_ON');
   st.deleteProperty('FEES_LAST'); CacheService.getScriptCache().remove('fees');
   return readSettings();
 }
@@ -251,15 +307,18 @@ function testEcotrack() {
 /* the chat that last wrote to the bot */
 function findChat(token) {
   if (String(token || '').trim()) PropertiesService.getScriptProperties().setProperty('TG_TOKEN', String(token).trim());
-  const r = tg_('getUpdates', {}); if (!r) return { msg: 'الصق Token البوت أولاً.' }; if (!r.ok) return { msg: 'رفض Telegram الـ Token، أو أن البوت مربوط بخدمة أخرى (webhook).' };
+  /* the chat search and the buttons cannot work at the same moment: the buttons come back in useChat */
+  if (tg_('deleteWebhook', {})) PropertiesService.getScriptProperties().deleteProperty('TG_HOOK_ON');
+  const r = tg_('getUpdates', { allowed_updates: ['message', 'channel_post', 'my_chat_member'] }); if (!r) return { msg: 'الصق Token البوت أولاً.' }; if (!r.ok) return { msg: 'رفض Telegram الـ Token. تأكد منه.' };
   const m = (r.result || []).map(u => u.message || u.channel_post || u.my_chat_member).filter(Boolean).pop();
-  return m ? { id: String(m.chat.id), msg: 'وُجدت محادثة باسم: ' + (m.chat.title || m.chat.first_name || m.chat.id) + '. هل هي محادثتك؟' } : { msg: 'افتح البوت في Telegram، أرسل له أي رسالة، ثم اضغط الزر مرة أخرى.' };
+  return m ? { id: String(m.chat.id), msg: 'وُجدت محادثة باسم: ' + (m.chat.title || m.chat.first_name || m.chat.id) + '. هل هي محادثتك؟' } : { msg: 'اكتب الآن للبوت في Telegram (في المجموعة: ‎/start@اسم_البوت)، ثم اضغط الزر مرة أخرى.' };
 }
 function useChat(id) {
   if (!/^-?\d{1,20}$/.test(String(id))) throw Error('رقم المحادثة غير صحيح');
-  PropertiesService.getScriptProperties().setProperty('TG_CHAT', String(id)); return testTelegram();
+  PropertiesService.getScriptProperties().setProperty('TG_CHAT', String(id));
+  const on = hookOn_(), t = testTelegram(); return on ? t : t + ' لكن الأزرار لم تُفعَّل، اضغط «اربط Telegram» مرة أخرى.';
 }
-function testTelegram() { const p = props_(); if (!p.TG_TOKEN || !p.TG_CHAT) return 'أدخل Token البوت والمحادثة ثم احفظ.'; const r = tg_('sendMessage', { chat_id: p.TG_CHAT, text: '🐝 تجربة: إشعارات طلبات Bee Language تعمل.' }); return r && r.ok ? 'وصلت الرسالة إلى Telegram.' : 'لم تُرسل: ' + ((r && r.description) || 'خطأ'); }
+function testTelegram() { const p = props_(); if (!p.TG_TOKEN || !p.TG_CHAT) return 'أدخل Token البوت والمحادثة ثم احفظ.'; const r = tg_('sendMessage', { chat_id: p.TG_CHAT, text: '🐝 تجربة: الإشعارات تعمل. اضغط الزر لتجربة الأزرار.', reply_markup: { inline_keyboard: [[{ text: '👆 جرّب الزر', callback_data: 'test' }]] } }); return r && r.ok ? 'وصلت الرسالة إلى Telegram. اضغط الزر الذي تحتها للتجربة.' : 'لم تُرسل: ' + ((r && r.description) || 'خطأ'); }
 
 function retryTelegram() {
   let n = 0, ok = 0; rows_(sheet_()).forEach(r => { if (r[0] && r[C.Telegram - 1] !== 'أُرسل') { n++; if (notify_(r[0])) ok++; } });
@@ -310,7 +369,7 @@ const FORM_ = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><s
 body{font:15px/1.7 Tahoma,sans-serif;color:#141a3c;margin:4px 8px}fieldset{border:0;border-top:2px solid #f4ae1a;padding:8px 0 14px;margin:0}legend{font-weight:bold;padding-inline-end:10px}
 label{display:block;margin-top:8px}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:8px;border:1px solid #b9bfd6;border-radius:8px;font:inherit}button{font:inherit;padding:8px 16px;border:0;border-radius:8px;background:#141a3c;color:#fff;margin:8px 0 0 6px;cursor:pointer}[hidden]{display:none}summary{cursor:pointer;padding:8px 0;color:#4b5275}button.s{background:#e5e8f6;color:#141a3c}#m{position:sticky;bottom:0;background:#fff6df;padding:8px;border-radius:8px;margin-top:10px;min-height:26px}small{color:#4b5275}</style>
 <fieldset><legend>السعر</legend><label>السعر (دج)<input id="PRICE" inputmode="numeric"></label><label>السعر قبل التخفيض <small>(اختياري)</small><input id="OLD_PRICE" inputmode="numeric"></label><label>نص العرض <small>(اختياري)</small><input id="PROMO" maxlength="120"></label><label><input id="COD" type="checkbox"> الدفع عند الاستلام متاح</label></fieldset>
-<fieldset><legend>Telegram</legend><label>Token البوت <small id="sTG_TOKEN"></small><input id="TG_TOKEN" type="password" autocomplete="off" dir="ltr"></label><input id="TG_CHAT" type="hidden"><small>أرسل أولاً أي رسالة إلى البوت من هاتفك، ثم:</small><br><button onclick="chat()">اربط Telegram</button><button id="mine" onclick="mine()" hidden>نعم، هذه محادثتي</button><button class="s" onclick="run('testTelegram')">أرسل رسالة تجربة</button></fieldset>
+<fieldset><legend>Telegram</legend><label>Token البوت <small id="sTG_TOKEN"></small><input id="TG_TOKEN" type="password" autocomplete="off" dir="ltr"></label><input id="TG_CHAT" type="hidden"><small>اكتب أولاً للبوت من هاتفك، أو داخل المجموعة، ثم:</small><br><button onclick="chat()">اربط Telegram</button><button id="mine" onclick="mine()" hidden>نعم، هذه محادثتي</button><button class="s" onclick="run('testTelegram')">أرسل رسالة تجربة</button></fieldset>
 <details><summary>إعدادات لاحقة: EcoTrack وMeta Pixel</summary><fieldset><legend>EcoTrack</legend><label>رابط المنصة<input id="ECO_URL" dir="ltr" placeholder="https://company.ecotrack.dz"></label><label>API Token <small id="sECO_TOKEN"></small><input id="ECO_TOKEN" type="password" autocomplete="off" dir="ltr"></label><button class="s" onclick="run('testEcotrack')">جرّب الاتصال</button></fieldset>
 <fieldset><legend>Meta Pixel</legend><label>Pixel ID<input id="PIXEL_ID" dir="ltr" inputmode="numeric"></label></fieldset></details>
 <button onclick="save()">حفظ</button><div id="m" role="status"></div><script>
